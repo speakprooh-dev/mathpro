@@ -4273,6 +4273,8 @@ else:
         if student_list:
             @st.fragment
             def render_multi_student_recent_homework(s_list):
+                import time as _ft
+                _ft_start = _ft.perf_counter()
                 with st.container(border=True):
                     col_rh1, col_rh2 = st.columns([3, 1.2])
                     with col_rh1:
@@ -4396,6 +4398,8 @@ else:
                         )
                     else:
                         st.caption("드롭다운에서 학생을 선택하면 선택한 학생들의 최근 과제가 여기에 한 번에 표시됩니다.")
+
+                st.caption(f"⏱️ 프래그먼트 전체: {_ft.perf_counter() - _ft_start:.2f}s")
 
             render_multi_student_recent_homework(student_list)
             st.markdown("---")
