@@ -4293,6 +4293,10 @@ else:
                         st.markdown("---")
                         for s_rec in selected_students_now:
                             recent_blocks = batch_recent_map.get(s_rec, [])
+                            student_routines = get_student_daily_routines(s_rec, include_inactive=False)
+                            recent_date_strs = [d_str for d_str, _ in recent_blocks]
+                            routine_log_map = get_student_daily_logs_by_dates(s_rec, recent_date_strs) if (student_routines and recent_date_strs) else {}
+
                             with st.container(border=True):
                                 st.markdown(f"👤 **{s_rec}** — 최근 {len(recent_blocks)}일치 숙제")
                                 if not recent_blocks:
@@ -4301,7 +4305,7 @@ else:
                                     for d_str, hw_items in recent_blocks:
                                         real_hws = [h for h in hw_items if not h[1].startswith("💬 [선생님 메시지]:")]
                                         done_cnt = sum(1 for h in real_hws if entire_prog_recent.get((s_rec, h[0]), False))
-                                        st.markdown(f"**📅 {d_str} ({get_weekday_kr(d_str)})** · 완료 `{done_cnt}/{len(real_hws)}`")
+                                        st.markdown(f"**📅 {d_str} ({get_weekday_kr(d_str)})** · 숙제 완료 `{done_cnt}/{len(real_hws)}`")
                                         for hw_id, title, due_date in hw_items:
                                             if title.startswith("💬 [선생님 메시지]:"):
                                                 st.caption(f"💬 {title.replace('💬 [선생님 메시지]:', '').strip()}")
@@ -4310,6 +4314,25 @@ else:
                                                 mark = "✅" if is_done else "⬜"
                                                 due_txt = f" *(마감: {due_date})*" if due_date else ""
                                                 st.markdown(f"- {mark} {title}{due_txt}")
+
+                                        # 해당 날짜 기준 진행 요일인 활성 루틴 과제가 있을 때만 표시
+                                        day_routines_for_date = []
+                                        try:
+                                            d_obj_cur = date.fromisoformat(str(d_str)[:10])
+                                            d_wday = d_obj_cur.weekday()
+                                            for r_id, r_title, a_days in student_routines:
+                                                if d_wday in (a_days or ALL_WEEKDAYS):
+                                                    r_done = routine_log_map.get((str(r_id), str(d_str)), False)
+                                                    day_routines_for_date.append((r_title, r_done))
+                                        except Exception:
+                                            day_routines_for_date = []
+
+                                        if day_routines_for_date:
+                                            rt_done_cnt = sum(1 for _, is_ok in day_routines_for_date if is_ok)
+                                            st.markdown(f"🔁 **루틴 과제 현황** (`{rt_done_cnt}/{len(day_routines_for_date)}`)")
+                                            for r_title, is_ok in day_routines_for_date:
+                                                rt_mark = "✅" if is_ok else "⬜"
+                                                st.markdown(f"  - {rt_mark} {r_title}")
                     else:
                         st.caption("드롭다운에서 학생을 선택하면 선택한 학생들의 최근 과제가 여기에 한 번에 표시됩니다.")
 
