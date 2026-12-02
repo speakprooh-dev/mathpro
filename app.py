@@ -991,6 +991,7 @@ def get_problem_link_info(full_code):
         return row[0], (row[1] if row[1] else "")
     return "", ""
 
+@st.cache_data(ttl=120, show_spinner=False)
 def get_all_problem_links_searched(search_filter=""):
     if not search_filter or not search_filter.strip():
         return [], 0
@@ -4328,12 +4329,13 @@ else:
                     st.markdown("---")
                     if st.button("🗑️ 선택한 해설 링크 일괄 삭제하기", type="primary", use_container_width=True):
                         if links_to_delete:
-                            conn, _ = get_db_connection()
+                            conn, db_type = get_db_connection()
                             c = conn.cursor()
-                            for l_id in links_to_delete:
-                                q(c, "DELETE FROM problem_links WHERE id = ?", (l_id,))
+                            placeholders = ", ".join(["%s" if db_type == "postgres" else "?"] * len(links_to_delete))
+                            q(c, f"DELETE FROM problem_links WHERE id IN ({placeholders})", tuple(links_to_delete))
                             conn.commit()
                             _clear_link_caches()
+                            get_all_problem_links_searched.clear()
                             
                             st.session_state["select_all_links_flag"] = False
                             for l_id in links_to_delete:
