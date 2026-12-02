@@ -298,6 +298,72 @@ def get_cached_test_submission_summaries():
     except Exception:
         return []
 
+@st.cache_data(ttl=120, show_spinner=False)
+def get_cached_submission_detail(s_name, t_title, db_mode_key):
+    conn_d, _ = get_db_connection()
+    c_d = conn_d.cursor()
+    is_pg = "psycopg2" in str(type(conn_d))
+
+    if is_pg:
+        c_d.execute(
+            "SELECT id, problem_id, student_answer, is_checked, solution_img_path, submitted_at FROM student_test_submissions WHERE student_name = %s AND test_title = %s ORDER BY id ASC",
+            (s_name, t_title)
+        )
+    else:
+        q(
+            c_d,
+            "SELECT id, problem_id, student_answer, is_checked, solution_img_path, submitted_at FROM student_test_submissions WHERE student_name = ? AND test_title = ? ORDER BY id ASC",
+            (s_name, t_title)
+        )
+    sub_items = c_d.fetchall()
+
+    item_meta_map = {}
+    matched_sess_id = None
+    try:
+        if is_pg:
+            c_d.execute(
+                """
+                SELECT i.problem_order, i.unit_code, i.prob_num, i.answer, i.img_base64, i.solution_img_path, s.id
+                FROM online_test_items i
+                JOIN online_test_sessions s ON i.session_id = s.id
+                WHERE s.student_name = %s AND s.test_title = %s
+                ORDER BY i.problem_order ASC
+                """,
+                (s_name, t_title)
+            )
+        else:
+            q(
+                c_d,
+                """
+                SELECT i.problem_order, i.unit_code, i.prob_num, i.answer, i.img_base64, i.solution_img_path, s.id
+                FROM online_test_items i
+                JOIN online_test_sessions s ON i.session_id = s.id
+                WHERE s.student_name = ? AND s.test_title = ?
+                ORDER BY i.problem_order ASC
+                """,
+                (s_name, t_title)
+            )
+        for p_order, u_code, p_num, real_ans, img_b64, sol_path, s_id_val in c_d.fetchall():
+            matched_sess_id = s_id_val
+            f_code_key = f"{u_code}{str(p_num).zfill(3)}".upper() if u_code else f"PROB_{p_order:02d}"
+            dec_img = None
+            if img_b64:
+                try:
+                    dec_img = base64.b64decode(img_b64)
+                except Exception:
+                    pass
+            item_meta_map[f_code_key] = {
+                "order": p_order,
+                "answer": str(real_ans).strip() if real_ans else "",
+                "img_bytes": dec_img,
+                "filename": str(sol_path) if sol_path else "",
+                "session_id": s_id_val
+            }
+    except Exception:
+        matched_sess_id = None
+
+    return sub_items, item_meta_map, matched_sess_id
+
 def create_excel_backup():
     try:
         conn, db_type = get_db_connection()
@@ -4469,6 +4535,7 @@ else:
         st.markdown("#### 📋 학생 온라인 테스트 제출물 및 풀이 검사")
         
         submission_summaries = get_cached_test_submission_summaries()
+        cur_teacher_db_mode = st.session_state.get("teacher_db_mode", "supabase")
         
         if submission_summaries:
             filter_stu = st.selectbox("검사할 학생 필터링", ["전체 학생 보기"] + student_list, key="filter_sub_stu")
@@ -4487,63 +4554,9 @@ else:
                     expander_title = f"👤 [{s_name}] {t_title} — 정답: {correct_cnt} / {total_cnt}문항 (제출: {sub_at})"
 
                     with st.expander(expander_title, expanded=False):
-                        if is_postgres_sub:
-                            c_sub.execute(
-                                "SELECT id, problem_id, student_answer, is_checked, solution_img_path, submitted_at FROM student_test_submissions WHERE student_name = %s AND test_title = %s ORDER BY id ASC",
-                                (s_name, t_title)
-                            )
-                        else:
-                            q(
-                                c_sub,
-                                "SELECT id, problem_id, student_answer, is_checked, solution_img_path, submitted_at FROM student_test_submissions WHERE student_name = ? AND test_title = ? ORDER BY id ASC",
-                                (s_name, t_title)
-                            )
-                        items = c_sub.fetchall()
-
-                        item_meta_map = {}
-                        try:
-                            if is_postgres_sub:
-                                c_sub.execute(
-                                    """
-                                    SELECT i.problem_order, i.unit_code, i.prob_num, i.answer, i.img_base64, i.solution_img_path, s.id
-                                    FROM online_test_items i
-                                    JOIN online_test_sessions s ON i.session_id = s.id
-                                    WHERE s.student_name = %s AND s.test_title = %s
-                                    ORDER BY i.problem_order ASC
-                                    """,
-                                    (s_name, t_title)
-                                )
-                            else:
-                                q(
-                                    c_sub,
-                                    """
-                                    SELECT i.problem_order, i.unit_code, i.prob_num, i.answer, i.img_base64, i.solution_img_path, s.id
-                                    FROM online_test_items i
-                                    JOIN online_test_sessions s ON i.session_id = s.id
-                                    WHERE s.student_name = ? AND s.test_title = ?
-                                    ORDER BY i.problem_order ASC
-                                    """,
-                                    (s_name, t_title)
-                                )
-                            matched_sess_id = None
-                            for p_order, u_code, p_num, real_ans, img_b64, sol_path, s_id_val in c_sub.fetchall():
-                                matched_sess_id = s_id_val
-                                f_code_key = f"{u_code}{str(p_num).zfill(3)}".upper() if u_code else f"PROB_{p_order:02d}"
-                                dec_img = None
-                                if img_b64:
-                                    try:
-                                        dec_img = base64.b64decode(img_b64)
-                                    except Exception:
-                                        pass
-                                item_meta_map[f_code_key] = {
-                                    "order": p_order,
-                                    "answer": str(real_ans).strip() if real_ans else "",
-                                    "img_bytes": dec_img,
-                                    "filename": str(sol_path) if sol_path else "",
-                                    "session_id": s_id_val
-                                }
-                        except Exception:
-                            matched_sess_id = None
+                        items, item_meta_map, matched_sess_id = get_cached_submission_detail(
+                            s_name, t_title, cur_teacher_db_mode
+                        )
 
                         if matched_sess_id is not None and item_meta_map:
                             summary_prob_list = [
@@ -4625,7 +4638,8 @@ else:
                                                 (int(new_chk_val), sub_id)
                                             )
                                         conn_sub.commit()
-                                        st.cache_data.clear()
+                                        get_cached_submission_detail.clear()
+                                        get_cached_test_submission_summaries.clear()
                                         st.rerun()
 
                                 with col_t_img:
