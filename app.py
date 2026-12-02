@@ -4296,11 +4296,17 @@ else:
                     )
 
                     if selected_students_now:
+                        import time as _t
+                        _t0 = _t.perf_counter()
+
                         batch_recent_map = get_students_recent_homework_batch(
                             selected_students_now,
                             recent_days_limit=recent_days_cnt
                         )
+                        _t1 = _t.perf_counter()
+
                         entire_prog_recent = get_entire_homework_progress_map()
+                        _t2 = _t.perf_counter()
                         st.markdown("---")
                         for s_rec in selected_students_now:
                             recent_blocks = batch_recent_map.get(s_rec, [])
@@ -4384,24 +4390,10 @@ else:
                                                             f"- **{r_title}** (`{r_done_cnt}/{r_target_cnt}`): {' '.join(day_marks)}"
                                                         )
 
-                                        # 학생별로 최근 숙제 날짜들 + 각 날짜 기준 7일치 날짜를 한 번에 모아 1회 조회
-                                        all_needed_dates = set()
-                                        parsed_recent_dates = {}
-                                        for d_str, _ in recent_blocks:
-                                            try:
-                                                d_obj_cur = date.fromisoformat(str(d_str)[:10])
-                                                parsed_recent_dates[d_str] = d_obj_cur
-                                                # d_str 포함 직전 7일 (d_str - 6일 ~ d_str)
-                                                for offset_i in range(6, -1, -1):
-                                                    all_needed_dates.add(str(d_obj_cur - timedelta(days=offset_i)))
-                                            except Exception:
-                                                parsed_recent_dates[d_str] = None
-                
-                                        routine_7d_log_map = (
-                                            get_student_daily_logs_by_dates(s_rec, sorted(all_needed_dates))
-                                            if (student_routines and all_needed_dates)
-                                            else {}
-                                        )
+                        _t3 = _t.perf_counter()
+                        st.caption(
+                            f"⏱️ 숙제배치: {_t1-_t0:.2f}s | 전체진도: {_t2-_t1:.2f}s | 루틴+렌더: {_t3-_t2:.2f}s"
+                        )
                     else:
                         st.caption("드롭다운에서 학생을 선택하면 선택한 학생들의 최근 과제가 여기에 한 번에 표시됩니다.")
 
