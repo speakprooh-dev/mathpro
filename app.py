@@ -1528,7 +1528,7 @@ def bulk_insert_student_homework(student_name, hw_date, text_data, message_text=
             else:
                 q(c, "INSERT INTO student_homework (student_name, hw_date, title, parent_id, due_date) VALUES (%s, %s, %s, NULL, %s)", (student_name, hw_date, clean_title, inline_due))
     conn.commit()
-    _clear_homework_caches()
+    st.cache_data.clear()
 
 def update_student_homework_by_date(student_name, hw_date, text_data):
     conn, _ = get_db_connection()
