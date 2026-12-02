@@ -4352,9 +4352,9 @@ else:
 
                                             for r_id, r_title, a_days in student_routines:
                                                 active_set = set(a_days or ALL_WEEKDAYS)
-                                                day_marks = []
                                                 r_done_cnt = 0
                                                 r_target_cnt = 0
+                                                day_marks = []
 
                                                 for wd, wd_str in zip(win_dates, win_date_strs):
                                                     w_short = WEEKDAY_NAMES_KR[wd.weekday()]
@@ -4370,15 +4370,19 @@ else:
                                                         day_marks.append(f"{w_short}(-)")
 
                                                 if r_target_cnt > 0:
-                                                    per_routine_7d.append((r_title, r_done_cnt, r_target_cnt, " ".join(day_marks)))
+                                                    per_routine_7d.append((r_title, r_done_cnt, r_target_cnt, day_marks))
 
                                             if per_routine_7d:
-                                                with st.expander(
-                                                    f"🔁 루틴 과제 7일 현황 ({win_dates[0].strftime('%m/%d')}~{win_dates[-1].strftime('%m/%d')} · {done_7d_slots}/{total_7d_slots})",
-                                                    expanded=False
-                                                ):
-                                                    for r_title, r_done_cnt, r_target_cnt, marks_line in per_routine_7d:
-                                                        st.markdown(f"- **{r_title}** (`{r_done_cnt}/{r_target_cnt}`): {marks_line}")
+                                                exp_label = (
+                                                    f"🔁 루틴 과제 7일 현황 "
+                                                    f"({win_dates[0].strftime('%m/%d')}~{win_dates[-1].strftime('%m/%d')} · "
+                                                    f"{done_7d_slots}/{total_7d_slots})"
+                                                )
+                                                with st.expander(exp_label, expanded=False):
+                                                    for r_title, r_done_cnt, r_target_cnt, day_marks in per_routine_7d:
+                                                        st.markdown(
+                                                            f"- **{r_title}** (`{r_done_cnt}/{r_target_cnt}`): {' '.join(day_marks)}"
+                                                        )
 
                                         # 학생별로 최근 숙제 날짜들 + 각 날짜 기준 7일치 날짜를 한 번에 모아 1회 조회
                                         all_needed_dates = set()
