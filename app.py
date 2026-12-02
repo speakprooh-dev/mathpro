@@ -4269,24 +4269,12 @@ else:
                     with col_rh2:
                         recent_days_cnt = st.selectbox(
                             "최근 기간",
-                            options=[2, 3, 5, 7],
-                            index=1,
+                            options=[1, 2, 3, 5, 7],
+                            index=0,
                             format_func=lambda d: f"최근 {d}일치",
                             key="mat_multi_recent_days",
                             label_visibility="collapsed"
                         )
-
-                    col_b1, col_b2, _ = st.columns([1.2, 1.2, 2.6])
-                    with col_b1:
-                        if st.button("☑️ 전체 선택", key="btn_mat_recent_all", use_container_width=True):
-                            for s_item in s_list:
-                                st.session_state[f"mat_multi_chk_{s_item}"] = True
-                            st.rerun(scope="fragment")
-                    with col_b2:
-                        if st.button("⬜ 선택 해제", key="btn_mat_recent_clear", use_container_width=True):
-                            for s_item in s_list:
-                                st.session_state[f"mat_multi_chk_{s_item}"] = False
-                            st.rerun(scope="fragment")
 
                     selected_students_now = st.multiselect(
                         "최근 과제를 볼 학생 선택 (여러 명 선택 가능)",
@@ -4297,10 +4285,14 @@ else:
                     )
 
                     if selected_students_now:
+                        batch_recent_map = get_students_recent_homework_batch(
+                            selected_students_now,
+                            recent_days_limit=recent_days_cnt
+                        )
                         entire_prog_recent = get_entire_homework_progress_map()
                         st.markdown("---")
                         for s_rec in selected_students_now:
-                            recent_blocks = get_student_recent_homework_bundle(s_rec, recent_days_limit=recent_days_cnt)
+                            recent_blocks = batch_recent_map.get(s_rec, [])
                             with st.container(border=True):
                                 st.markdown(f"👤 **{s_rec}** — 최근 {len(recent_blocks)}일치 숙제")
                                 if not recent_blocks:
@@ -4319,7 +4311,7 @@ else:
                                                 due_txt = f" *(마감: {due_date})*" if due_date else ""
                                                 st.markdown(f"- {mark} {title}{due_txt}")
                     else:
-                        st.caption("학생 이름을 체크하면 선택한 학생들의 최근 과제가 여기에 한 번에 표시됩니다.")
+                        st.caption("드롭다운에서 학생을 선택하면 선택한 학생들의 최근 과제가 여기에 한 번에 표시됩니다.")
 
             render_multi_student_recent_homework(student_list)
             st.markdown("---")
