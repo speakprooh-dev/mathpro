@@ -226,6 +226,38 @@ def get_entire_homework_progress_map():
     except Exception:
         return {}
 
+@st.cache_data(ttl=120, show_spinner=False)
+def get_student_recent_homework_bundle(student_name, recent_days_limit=3):
+    conn, db_type = get_db_connection()
+    c = conn.cursor()
+    try:
+        if db_type == "postgres":
+            q(
+                c,
+                "SELECT id, hw_date, title, COALESCE(due_date, '') FROM student_homework WHERE student_name = %s ORDER BY hw_date DESC, id ASC",
+                (student_name,)
+            )
+        else:
+            q(
+                c,
+                "SELECT id, hw_date, title, COALESCE(due_date, '') FROM student_homework WHERE student_name = ? ORDER BY hw_date DESC, id ASC",
+                (student_name,)
+            )
+        rows = c.fetchall()
+    except Exception:
+        rows = []
+
+    by_date = {}
+    ordered_dates = []
+    for hw_id, h_date, title, due_date in rows:
+        if h_date not in by_date:
+            by_date[h_date] = []
+            ordered_dates.append(h_date)
+        by_date[h_date].append((hw_id, title, due_date or ""))
+
+    target_dates = ordered_dates[:recent_days_limit]
+    return [(d_str, by_date[d_str]) for d_str in target_dates]
+
 @st.cache_data(ttl=300, show_spinner=False)
 def get_unit_code_summary_list():
     try:
@@ -4191,7 +4223,76 @@ else:
             return [r[0] for r in c_m.fetchall()]
 
         all_hw_dates = get_cached_hw_dates()
-        
+
+        if student_list:
+            @st.fragment
+            def render_multi_student_recent_homework(s_list):
+                with st.container(border=True):
+                    col_rh1, col_rh2 = st.columns([3, 1.2])
+                    with col_rh1:
+                        st.markdown("##### 👥 여러 학생 최근 과제 한눈에 보기")
+                    with col_rh2:
+                        recent_days_cnt = st.selectbox(
+                            "최근 기간",
+                            options=[2, 3, 5, 7],
+                            index=1,
+                            format_func=lambda d: f"최근 {d}일치",
+                            key="mat_multi_recent_days",
+                            label_visibility="collapsed"
+                        )
+
+                    col_b1, col_b2, _ = st.columns([1.2, 1.2, 2.6])
+                    with col_b1:
+                        if st.button("☑️ 전체 선택", key="btn_mat_recent_all", use_container_width=True):
+                            for s_item in s_list:
+                                st.session_state[f"mat_multi_chk_{s_item}"] = True
+                            st.rerun(scope="fragment")
+                    with col_b2:
+                        if st.button("⬜ 선택 해제", key="btn_mat_recent_clear", use_container_width=True):
+                            for s_item in s_list:
+                                st.session_state[f"mat_multi_chk_{s_item}"] = False
+                            st.rerun(scope="fragment")
+
+                    selected_students_now = []
+                    cols_per_row = 4
+                    for idx_s in range(0, len(s_list), cols_per_row):
+                        row_cols = st.columns(cols_per_row)
+                        for c_i, s_item in enumerate(s_list[idx_s:idx_s + cols_per_row]):
+                            chk_k = f"mat_multi_chk_{s_item}"
+                            if chk_k not in st.session_state:
+                                st.session_state[chk_k] = False
+                            with row_cols[c_i]:
+                                if st.checkbox(s_item, key=chk_k):
+                                    selected_students_now.append(s_item)
+
+                    if selected_students_now:
+                        entire_prog_recent = get_entire_homework_progress_map()
+                        st.markdown("---")
+                        for s_rec in selected_students_now:
+                            recent_blocks = get_student_recent_homework_bundle(s_rec, recent_days_limit=recent_days_cnt)
+                            with st.container(border=True):
+                                st.markdown(f"👤 **{s_rec}** — 최근 {len(recent_blocks)}일치 숙제")
+                                if not recent_blocks:
+                                    st.caption("등록된 숙제 기록이 없습니다.")
+                                else:
+                                    for d_str, hw_items in recent_blocks:
+                                        real_hws = [h for h in hw_items if not h[1].startswith("💬 [선생님 메시지]:")]
+                                        done_cnt = sum(1 for h in real_hws if entire_prog_recent.get((s_rec, h[0]), False))
+                                        st.markdown(f"**📅 {d_str} ({get_weekday_kr(d_str)})** · 완료 `{done_cnt}/{len(real_hws)}`")
+                                        for hw_id, title, due_date in hw_items:
+                                            if title.startswith("💬 [선생님 메시지]:"):
+                                                st.caption(f"💬 {title.replace('💬 [선생님 메시지]:', '').strip()}")
+                                            else:
+                                                is_done = entire_prog_recent.get((s_rec, hw_id), False)
+                                                mark = "✅" if is_done else "⬜"
+                                                due_txt = f" *(마감: {due_date})*" if due_date else ""
+                                                st.markdown(f"- {mark} {title}{due_txt}")
+                    else:
+                        st.caption("학생 이름을 체크하면 선택한 학생들의 최근 과제가 여기에 한 번에 표시됩니다.")
+
+            render_multi_student_recent_homework(student_list)
+            st.markdown("---")
+
         if all_hw_dates and student_list:
             selected_matrix_date = st.selectbox("확인할 숙제 날짜 선택", all_hw_dates, format_func=lambda x: f"{x} ({get_weekday_kr(x)})")
             
