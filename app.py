@@ -499,7 +499,7 @@ def cleanup_duplicate_wrong_logs():
                 )
             """)
         conn.commit()
-        st.cache_data.clear()
+        _clear_wrong_caches()
         return True, "기존 중복 누적 로그 정리가 완료되었습니다!"
     except Exception as e:
         return False, f"로그 정리 중 오류 발생: {e}"
@@ -826,7 +826,7 @@ def update_student_drive_url(name, drive_url):
     c = conn.cursor()
     q(c, "UPDATE students SET drive_url = ? WHERE name = ?", (drive_url, name))
     conn.commit()
-    st.cache_data.clear()
+    get_student_drive_url.clear()
 
 def add_student(name):
     conn, _ = get_db_connection()
@@ -834,7 +834,8 @@ def add_student(name):
     try:
         q(c, "INSERT INTO students (name, drive_url) VALUES (?, ?)", (name, ""))
         conn.commit()
-        st.cache_data.clear()
+        get_students.clear()
+        get_student_drive_url.clear()
         return True
     except Exception:
         return False
@@ -859,7 +860,15 @@ def delete_student(name):
     q(c, "DELETE FROM online_test_items WHERE session_id IN (SELECT id FROM online_test_sessions WHERE student_name = ?)", (name,))
     q(c, "DELETE FROM online_test_sessions WHERE student_name = ?", (name,))
     conn.commit()
-    st.cache_data.clear()
+    get_students.clear()
+    get_student_drive_url.clear()
+    _clear_curriculum_caches()
+    _clear_homework_caches()
+    _clear_wrong_caches()
+    _clear_routine_caches()
+    _clear_notice_caches()
+    _clear_test_caches()
+    get_visitor_stats.clear()
 
 @st.cache_data(ttl=300, show_spinner=False)
 def get_subjects():
@@ -876,7 +885,7 @@ def add_subject(name):
         if not c.fetchone():
             q(c, "INSERT INTO subjects (name) VALUES (?)", (name,))
             conn.commit()
-            st.cache_data.clear()
+            get_subjects.clear()
         return True
     except Exception:
         return False
@@ -923,7 +932,7 @@ def save_problem_link(full_code, video_url):
         else:
             q(c, "INSERT INTO problem_links (full_code, unit_code, prob_num, video_url, updated_at) VALUES (%s, %s, %s, %s, %s) ON CONFLICT(full_code) DO UPDATE SET video_url = %s, updated_at = %s", (full_code, unit_code, prob_num, video_url, now_str, video_url, now_str))
         conn.commit()
-        st.cache_data.clear()
+        _clear_link_caches()
         return True
     except Exception:
         return False
@@ -960,7 +969,7 @@ def bulk_save_problem_links(text_data):
         else:
             fail_count += 1
     conn.commit()
-    st.cache_data.clear()
+    _clear_link_caches()
     return success_count, fail_count
 
 def get_problem_links_by_unit(unit_code):
@@ -1000,7 +1009,7 @@ def delete_problem_link(link_id):
     c = conn.cursor()
     q(c, "DELETE FROM problem_links WHERE id = ?", (link_id,))
     conn.commit()
-    st.cache_data.clear()
+    _clear_link_caches()
 
 def add_notice(student_name, title, content):
     conn, _ = get_db_connection()
@@ -1008,7 +1017,7 @@ def add_notice(student_name, title, content):
     today_str = str(get_korean_today())
     q(c, "INSERT INTO notices (student_name, title, content, created_at) VALUES (?, ?, ?, ?)", (student_name, title, content, today_str))
     conn.commit()
-    st.cache_data.clear()
+    _clear_notice_caches()
 
 @st.cache_data(ttl=60, show_spinner=False)
 def get_notices_for_student(student_name):
@@ -1032,7 +1041,7 @@ def delete_notice(notice_id):
     c = conn.cursor()
     q(c, "DELETE FROM notices WHERE id = ?", (notice_id,))
     conn.commit()
-    st.cache_data.clear()
+    _clear_notice_caches()
 
 @st.cache_data(ttl=60, show_spinner=False)
 def get_student_daily_routines(student_name, include_inactive=False):
@@ -1093,7 +1102,7 @@ def bulk_insert_daily_routines(student_name, text_data, active_days=None):
             )
         added_count += 1
     conn.commit()
-    st.cache_data.clear()
+    _clear_routine_caches()
     return added_count
 
 def update_routine_active_days(routine_id, day_indices):
@@ -1323,7 +1332,7 @@ def add_homework_template(title):
     c = conn.cursor()
     q(c, "INSERT INTO homework_templates (title) VALUES (?)", (title,))
     conn.commit()
-    st.cache_data.clear()
+    get_homework_templates.clear()
 
 def delete_homework_template(t_id):
     conn, _ = get_db_connection()
@@ -1363,7 +1372,7 @@ def assign_chapters_to_student(student_name, chapter_ids):
             if (ch_name, t_name) not in existing:
                 q(c, "INSERT INTO milestones (student_name, subject, chapter, type_name) VALUES (?, ?, ?, ?)", (student_name, sub, ch_name, t_name))
     conn.commit()
-    st.cache_data.clear()
+    get_student_milestones.clear()
 
 @st.cache_data(ttl=60, show_spinner=False)
 def get_student_homework_dates(student_name):
@@ -1451,7 +1460,7 @@ def bulk_insert_student_homework(student_name, hw_date, text_data, message_text=
             else:
                 q(c, "INSERT INTO student_homework (student_name, hw_date, title, parent_id, due_date) VALUES (%s, %s, %s, NULL, %s)", (student_name, hw_date, clean_title, inline_due))
     conn.commit()
-    st.cache_data.clear()
+    _clear_homework_caches()
 
 def update_student_homework_by_date(student_name, hw_date, text_data):
     conn, _ = get_db_connection()
@@ -1639,7 +1648,7 @@ def save_student_wrong_entry(student_name, unit_code, numbers_text, target_nums_
                 c.execute("INSERT INTO student_wrong_logs (student_name, unit_code, prob_num, registered_date, created_at) VALUES (%s, %s, %s, %s, %s) ON CONFLICT (student_name, unit_code, prob_num, registered_date) DO NOTHING", (student_name, unit_code, int(num), today_str, now_str))
 
         conn.commit()
-        st.cache_data.clear()
+        _clear_wrong_caches()
     except Exception as e:
         print(f"오답 저장 중 예외: {e}")
 
@@ -3575,7 +3584,8 @@ if not st.session_state["teacher_authenticated"]:
         
                                 q(c_test, "UPDATE online_test_sessions SET is_completed = 1 WHERE id = ?", (selected_session_id,))
                                 conn_test.commit()
-                                st.cache_data.clear()
+                                _clear_test_caches()
+                                st.success("✅ 완료 처리되었습니다!")
         
                             except Exception as db_err:
                                 st.error(f"⚠️ 제출 데이터 저장 중 오류가 발생했습니다: {db_err}")
@@ -3894,7 +3904,8 @@ else:
                             if clean_t_name:
                                 q(c, "INSERT INTO chapter_types (chapter_id, name, video_url) VALUES (?, ?, ?)", (ch_id, clean_t_name, ""))
                         conn.commit()
-                        st.cache_data.clear()
+                        get_chapters.clear()
+                        get_chapter_types.clear()
                         st.success("등록되었습니다!")
                         st.rerun()
 
@@ -3918,7 +3929,8 @@ else:
                                             c = conn.cursor()
                                             q(c, "UPDATE chapter_types SET name = ?, video_url = ? WHERE id = ?", (edited_t_name.strip(), edited_t_url.strip(), t_id))
                                             conn.commit()
-                                            st.cache_data.clear()
+                                            get_chapter_types.clear()
+                                            get_student_milestones.clear()
                                             st.success("수정 완료!")
                                             st.rerun()
 
@@ -4321,7 +4333,7 @@ else:
                             for l_id in links_to_delete:
                                 q(c, "DELETE FROM problem_links WHERE id = ?", (l_id,))
                             conn.commit()
-                            st.cache_data.clear()
+                            _clear_link_caches()
                             
                             st.session_state["select_all_links_flag"] = False
                             for l_id in links_to_delete:
@@ -4522,7 +4534,7 @@ else:
                                     q(c_sub, "DELETE FROM online_test_sessions WHERE id = ?", (del_id,))
                                     q(c_sub, "DELETE FROM student_test_submissions WHERE student_name = ? AND test_title = ?", (del_stu, del_title))
                             conn_sub.commit()
-                            st.cache_data.clear()
+                            _clear_test_caches()
                             st.success(f"🎉 총 {len(sessions_to_bulk_delete)}개의 테스트가 한 번에 영구 삭제되었습니다!")
                             st.rerun()
             else:
