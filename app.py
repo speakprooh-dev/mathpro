@@ -4315,24 +4315,63 @@ else:
                                                 due_txt = f" *(마감: {due_date})*" if due_date else ""
                                                 st.markdown(f"- {mark} {title}{due_txt}")
 
-                                        # 해당 날짜 기준 진행 요일인 활성 루틴 과제가 있을 때만 표시
-                                        day_routines_for_date = []
-                                        try:
-                                            d_obj_cur = date.fromisoformat(str(d_str)[:10])
-                                            d_wday = d_obj_cur.weekday()
-                                            for r_id, r_title, a_days in student_routines:
-                                                if d_wday in (a_days or ALL_WEEKDAYS):
-                                                    r_done = routine_log_map.get((str(r_id), str(d_str)), False)
-                                                    day_routines_for_date.append((r_title, r_done))
-                                        except Exception:
-                                            day_routines_for_date = []
+                                        d_obj_base = parsed_recent_dates.get(d_str)
+                                        if student_routines and d_obj_base is not None:
+                                            win_dates = [d_obj_base - timedelta(days=i) for i in range(6, -1, -1)]
+                                            win_date_strs = [str(wd) for wd in win_dates]
 
-                                        if day_routines_for_date:
-                                            rt_done_cnt = sum(1 for _, is_ok in day_routines_for_date if is_ok)
-                                            st.markdown(f"🔁 **루틴 과제 현황** (`{rt_done_cnt}/{len(day_routines_for_date)}`)")
-                                            for r_title, is_ok in day_routines_for_date:
-                                                rt_mark = "✅" if is_ok else "⬜"
-                                                st.markdown(f"  - {rt_mark} {r_title}")
+                                            total_7d_slots = 0
+                                            done_7d_slots = 0
+                                            per_routine_7d = []
+
+                                            for r_id, r_title, a_days in student_routines:
+                                                active_set = set(a_days or ALL_WEEKDAYS)
+                                                day_marks = []
+                                                r_done_cnt = 0
+                                                r_target_cnt = 0
+
+                                                for wd, wd_str in zip(win_dates, win_date_strs):
+                                                    w_short = WEEKDAY_NAMES_KR[wd.weekday()]
+                                                    if wd.weekday() in active_set:
+                                                        r_target_cnt += 1
+                                                        total_7d_slots += 1
+                                                        is_ok = routine_7d_log_map.get((str(r_id), wd_str), False)
+                                                        if is_ok:
+                                                            r_done_cnt += 1
+                                                            done_7d_slots += 1
+                                                        day_marks.append(f"{w_short}({'✅' if is_ok else '⬜'})")
+                                                    else:
+                                                        day_marks.append(f"{w_short}(-)")
+
+                                                if r_target_cnt > 0:
+                                                    per_routine_7d.append((r_title, r_done_cnt, r_target_cnt, " ".join(day_marks)))
+
+                                            if per_routine_7d:
+                                                with st.expander(
+                                                    f"🔁 루틴 과제 7일 현황 ({win_dates[0].strftime('%m/%d')}~{win_dates[-1].strftime('%m/%d')} · {done_7d_slots}/{total_7d_slots})",
+                                                    expanded=False
+                                                ):
+                                                    for r_title, r_done_cnt, r_target_cnt, marks_line in per_routine_7d:
+                                                        st.markdown(f"- **{r_title}** (`{r_done_cnt}/{r_target_cnt}`): {marks_line}")
+
+                                        # 학생별로 최근 숙제 날짜들 + 각 날짜 기준 7일치 날짜를 한 번에 모아 1회 조회
+                                        all_needed_dates = set()
+                                        parsed_recent_dates = {}
+                                        for d_str, _ in recent_blocks:
+                                            try:
+                                                d_obj_cur = date.fromisoformat(str(d_str)[:10])
+                                                parsed_recent_dates[d_str] = d_obj_cur
+                                                # d_str 포함 직전 7일 (d_str - 6일 ~ d_str)
+                                                for offset_i in range(6, -1, -1):
+                                                    all_needed_dates.add(str(d_obj_cur - timedelta(days=offset_i)))
+                                            except Exception:
+                                                parsed_recent_dates[d_str] = None
+                
+                                        routine_7d_log_map = (
+                                            get_student_daily_logs_by_dates(s_rec, sorted(all_needed_dates))
+                                            if (student_routines and all_needed_dates)
+                                            else {}
+                                        )
                     else:
                         st.caption("드롭다운에서 학생을 선택하면 선택한 학생들의 최근 과제가 여기에 한 번에 표시됩니다.")
 
