@@ -215,7 +215,7 @@ def get_batch_problem_link_info(full_codes):
     except Exception:
         return {}
 
-@st.cache_data(ttl=60, show_spinner=False)
+@st.cache_data(ttl=120, show_spinner=False)
 def get_entire_homework_progress_map():
     conn, _ = get_db_connection()
     c = conn.cursor()
@@ -1402,7 +1402,7 @@ def get_student_homework_by_date(student_name, hw_date):
             q(c, "SELECT id, title, '' FROM student_homework WHERE student_name = ? AND hw_date = ? ORDER BY id", (student_name, hw_date))
         return c.fetchall()
 
-@st.cache_data(ttl=60, show_spinner=False)
+@st.cache_data(ttl=120, show_spinner=False)
 def get_all_students_homework_map(hw_date):
     conn, db_type = get_db_connection()
     c = conn.cursor()
@@ -3983,7 +3983,7 @@ else:
                 target_rows = c.fetchall()
 
             elif wrong_view_mode in ["📅 날짜별 보기", "📆 주간별(월~일) 한 주 모아보기"]:
-                @st.cache_data(ttl=60, show_spinner=False)
+                @st.cache_data(ttl=120, show_spinner=False)
                 def get_cached_wrong_logs(student_name_filter):
                     conn_c, db_t = get_db_connection()
                     cursor = conn_c.cursor()
@@ -4070,15 +4070,13 @@ else:
                 all_target_full_codes = []
                 repeat_item_total = 0
                 
-                for s_name, u_code, nums_txt, u_date in target_rows:
-                    parsed_s = parse_numbers(nums_txt)
-                    if parsed_s:
-                        summary_student_counts[s_name] = summary_student_counts.get(s_name, 0) + len(parsed_s)
-                        for n in parsed_s:
-                            f_code = f"{u_code}{n:03d}".upper()
-                            all_target_full_codes.append(f_code)
-                            if all_rep_counts_map.get((s_name, f_code), 0) >= 2:
-                                repeat_item_total += 1
+                for s_name, u_code, sorted_nums, u_date in prepared_wrong_rows:
+                    summary_student_counts[s_name] = summary_student_counts.get(s_name, 0) + len(sorted_nums)
+                    for n in sorted_nums:
+                        f_code = f"{u_code}{n:03d}".upper()
+                        all_target_full_codes.append(f_code)
+                        if all_rep_counts_map.get((s_name, f_code), 0) >= 2:
+                            repeat_item_total += 1
                 
                 unique_codes = list(set(all_target_full_codes))
                 batch_link_cache = get_batch_problem_link_info(unique_codes)
@@ -4104,13 +4102,11 @@ else:
                 # 📋 전체복사용 단원별 코드 문자열 수집 (예: A116_(027,101,...),116_(164,...))
                 copy_chunks_all = []
                 copy_chunks_by_student = {}
-                for s_name, u_code, nums_txt, u_date in target_rows:
-                    parsed_s = parse_numbers(nums_txt)
-                    if parsed_s:
-                        sorted_3digit = ",".join(f"{n:03d}" for n in sorted(list(parsed_s)))
-                        chunk_str = f"{u_code}_({sorted_3digit})"
-                        copy_chunks_all.append(chunk_str)
-                        copy_chunks_by_student.setdefault(s_name, []).append(chunk_str)
+                for s_name, u_code, sorted_nums, u_date in prepared_wrong_rows:
+                    sorted_3digit = ",".join(f"{n:03d}" for n in sorted_nums)
+                    chunk_str = f"{u_code}_({sorted_3digit})"
+                    copy_chunks_all.append(chunk_str)
+                    copy_chunks_by_student.setdefault(s_name, []).append(chunk_str)
 
                 if copy_chunks_all:
                     with st.container(border=True):
@@ -4137,37 +4133,35 @@ else:
 
                 st.markdown("---")
 
-                for s_name, u_code, nums_txt, u_date in target_rows:
-                    parsed_s = parse_numbers(nums_txt)
-                    if parsed_s:
-                        with st.container(border=True):
-                            st.markdown(f"##### 👤 **{s_name}** | 📖 단원코드: `{u_code}` <span style='font-size:12px; color:gray;'>(등록일: {u_date})</span>", unsafe_allow_html=True)
-                            
-                            num_items_html = []
-                            repeat_badges_html = []
-                            for n in sorted(list(parsed_s)):
-                                f_code = f"{u_code}{n:03d}".upper()
-                                v_url, _ = batch_link_cache.get(f_code, ("", ""))
-                                num_color = "#0284C7" if (v_url and v_url.strip()) else "#DC2626"
-                                num_items_html.append(f"<span style='color: {num_color}; font-weight: bold;'>{n:03d}</span>")
+                for s_name, u_code, sorted_nums, u_date in prepared_wrong_rows:
+                    with st.container(border=True):
+                        st.markdown(f"##### 👤 **{s_name}** | 📖 단원코드: `{u_code}` <span style='font-size:12px; color:gray;'>(등록일: {u_date})</span>", unsafe_allow_html=True)
+                        
+                        num_items_html = []
+                        repeat_badges_html = []
+                        for n in sorted_nums:
+                            f_code = f"{u_code}{n:03d}".upper()
+                            v_url, _ = batch_link_cache.get(f_code, ("", ""))
+                            num_color = "#0284C7" if (v_url and v_url.strip()) else "#DC2626"
+                            num_items_html.append(f"<span style='color: {num_color}; font-weight: bold;'>{n:03d}</span>")
 
-                                rep_cnt_item = all_rep_counts_map.get((s_name, f_code), 0)
-                                rep_badge_item = format_repeat_badge_html(rep_cnt_item)
-                                if rep_badge_item:
-                                    repeat_badges_html.append(f"<span style='display:inline-flex; align-items:center; gap:3px;'><span style='color:{num_color}; font-weight:bold; font-size:12px;'>{n:03d}</span>{rep_badge_item}</span>")
+                            rep_cnt_item = all_rep_counts_map.get((s_name, f_code), 0)
+                            rep_badge_item = format_repeat_badge_html(rep_cnt_item)
+                            if rep_badge_item:
+                                repeat_badges_html.append(f"<span style='display:inline-flex; align-items:center; gap:3px;'><span style='color:{num_color}; font-weight:bold; font-size:12px;'>{n:03d}</span>{rep_badge_item}</span>")
 
-                            joined_nums_str = ",".join(num_items_html)
-                            repeat_summary_html = (
-                                f"<div style='margin-top: 6px; display:flex; flex-wrap:wrap; gap:6px; align-items:center;'>{''.join(repeat_badges_html)}</div>"
-                                if repeat_badges_html else ""
-                            )
+                        joined_nums_str = ",".join(num_items_html)
+                        repeat_summary_html = (
+                            f"<div style='margin-top: 6px; display:flex; flex-wrap:wrap; gap:6px; align-items:center;'>{''.join(repeat_badges_html)}</div>"
+                            if repeat_badges_html else ""
+                        )
 
-                            st.markdown(
-                                f"<div style='padding: 10px; border-radius: 6px; font-family: monospace; font-size: 15px; border:1px solid rgba(128,128,128,0.3); line-height:1.6; user-select:text;'>"
-                                f"<span>{u_code}_({joined_nums_str})</span>{repeat_summary_html}"
-                                f"</div>",
-                                unsafe_allow_html=True
-                            )
+                        st.markdown(
+                            f"<div style='padding: 10px; border-radius: 6px; font-family: monospace; font-size: 15px; border:1px solid rgba(128,128,128,0.3); line-height:1.6; user-select:text;'>"
+                            f"<span>{u_code}_({joined_nums_str})</span>{repeat_summary_html}"
+                            f"</div>",
+                            unsafe_allow_html=True
+                        )
             else:
                 st.info("조건에 일치하는 오답노트 기록이 없습니다.")
         else:
@@ -4183,7 +4177,7 @@ else:
                 st.toast("최신 숙제 현황을 불러왔습니다!", icon="✅")
                 st.rerun()
 
-        @st.cache_data(ttl=30, show_spinner=False)
+        @st.cache_data(ttl=120, show_spinner=False)
         def get_cached_hw_dates():
             conn_m, _ = get_db_connection()
             c_m = conn_m.cursor()
@@ -4195,10 +4189,15 @@ else:
         if all_hw_dates and student_list:
             selected_matrix_date = st.selectbox("확인할 숙제 날짜 선택", all_hw_dates, format_func=lambda x: f"{x} ({get_weekday_kr(x)})")
             
+            @st.cache_data(ttl=120, show_spinner=False)
+            def get_cached_homework_matrix_data(sel_date, db_mode_key="supabase"):
+                hw_map = get_all_students_homework_map(sel_date)
+                entire_prog = get_entire_homework_progress_map()
+                return hw_map, entire_prog
+            
             @st.fragment
-            def render_homework_matrix_section(sel_date, s_list):
-                all_students_hw_map = get_all_students_homework_map(sel_date)
-                entire_hw_prog = get_entire_homework_progress_map()
+            def render_homework_matrix_section(sel_date, s_list, db_mode_key="supabase"):
+                all_students_hw_map, entire_hw_prog = get_cached_homework_matrix_data(sel_date, db_mode_key)
                 active_hw_students = [s_name for s_name in s_list if all_students_hw_map.get(s_name)]
 
                 if active_hw_students:
