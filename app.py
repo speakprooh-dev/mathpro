@@ -4244,7 +4244,7 @@ else:
         col_mat_title, col_mat_btn = st.columns([3.5, 1.5])
         with col_mat_title:
             st.markdown("#### 📊 전체 학생 숙제 현황 및 통합 관리")
-       with col_mat_btn:
+        with col_mat_btn:
             if st.button("🔄 새로고침", key="btn_refresh_matrix", use_container_width=True):
                 st.cache_data.clear()
                 keys_to_clear = [
