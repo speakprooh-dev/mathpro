@@ -1036,7 +1036,7 @@ def bulk_save_problem_links(text_data):
         else:
             fail_count += 1
     conn.commit()
-    _clear_link_caches()
+    st.cache_data.clear()
     return success_count, fail_count
 
 def get_problem_links_by_unit(unit_code):
