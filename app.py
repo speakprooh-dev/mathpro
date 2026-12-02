@@ -4294,8 +4294,23 @@ else:
                         for s_rec in selected_students_now:
                             recent_blocks = batch_recent_map.get(s_rec, [])
                             student_routines = get_student_daily_routines(s_rec, include_inactive=False)
-                            recent_date_strs = [d_str for d_str, _ in recent_blocks]
-                            routine_log_map = get_student_daily_logs_by_dates(s_rec, recent_date_strs) if (student_routines and recent_date_strs) else {}
+
+                            all_needed_dates = set()
+                            parsed_recent_dates = {}
+                            for d_str, _ in recent_blocks:
+                                try:
+                                    d_obj_cur = date.fromisoformat(str(d_str)[:10])
+                                    parsed_recent_dates[d_str] = d_obj_cur
+                                    for offset_i in range(6, -1, -1):
+                                        all_needed_dates.add(str(d_obj_cur - timedelta(days=offset_i)))
+                                except Exception:
+                                    parsed_recent_dates[d_str] = None
+
+                            routine_7d_log_map = (
+                                get_student_daily_logs_by_dates(s_rec, sorted(all_needed_dates))
+                                if (student_routines and all_needed_dates)
+                                else {}
+                            )
 
                             with st.container(border=True):
                                 st.markdown(f"👤 **{s_rec}** — 최근 {len(recent_blocks)}일치 숙제")
