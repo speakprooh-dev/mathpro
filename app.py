@@ -227,6 +227,41 @@ def get_entire_homework_progress_map():
         return {}
 
 @st.cache_data(ttl=120, show_spinner=False)
+def get_students_recent_homework_batch(student_names, recent_days_limit=3):
+    if not student_names:
+        return {}
+    names_tuple = tuple(sorted(set(student_names)))
+    conn, db_type = get_db_connection()
+    c = conn.cursor()
+    placeholders = ", ".join(["%s" if db_type == "postgres" else "?"] * len(names_tuple))
+    try:
+        q(
+            c,
+            f"SELECT id, student_name, hw_date, title, COALESCE(due_date, '') FROM student_homework WHERE student_name IN ({placeholders}) ORDER BY student_name ASC, hw_date DESC, id ASC",
+            names_tuple
+        )
+        rows = c.fetchall()
+    except Exception:
+        rows = []
+
+    per_student_dates = {s: [] for s in names_tuple}
+    per_student_by_date = {s: {} for s in names_tuple}
+
+    for hw_id, s_name, h_date, title, due_date in rows:
+        if s_name not in per_student_by_date:
+            continue
+        if h_date not in per_student_by_date[s_name]:
+            per_student_by_date[s_name][h_date] = []
+            per_student_dates[s_name].append(h_date)
+        per_student_by_date[s_name][h_date].append((hw_id, title, due_date or ""))
+
+    result = {}
+    for s_name in names_tuple:
+        top_dates = per_student_dates[s_name][:recent_days_limit]
+        result[s_name] = [(d_str, per_student_by_date[s_name][d_str]) for d_str in top_dates]
+    return result
+
+@st.cache_data(ttl=120, show_spinner=False)
 def get_student_recent_homework_bundle(student_name, recent_days_limit=3):
     conn, db_type = get_db_connection()
     c = conn.cursor()
@@ -4253,17 +4288,13 @@ else:
                                 st.session_state[f"mat_multi_chk_{s_item}"] = False
                             st.rerun(scope="fragment")
 
-                    selected_students_now = []
-                    cols_per_row = 4
-                    for idx_s in range(0, len(s_list), cols_per_row):
-                        row_cols = st.columns(cols_per_row)
-                        for c_i, s_item in enumerate(s_list[idx_s:idx_s + cols_per_row]):
-                            chk_k = f"mat_multi_chk_{s_item}"
-                            if chk_k not in st.session_state:
-                                st.session_state[chk_k] = False
-                            with row_cols[c_i]:
-                                if st.checkbox(s_item, key=chk_k):
-                                    selected_students_now.append(s_item)
+                    selected_students_now = st.multiselect(
+                        "최근 과제를 볼 학생 선택 (여러 명 선택 가능)",
+                        options=s_list,
+                        default=st.session_state.get("mat_multi_selected_students", []),
+                        key="mat_multi_selected_students",
+                        placeholder="학생 이름을 선택하세요"
+                    )
 
                     if selected_students_now:
                         entire_prog_recent = get_entire_homework_progress_map()
