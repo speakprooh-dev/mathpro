@@ -4065,6 +4065,12 @@ else:
                         target_rows.append((s_name, u_code, ", ".join(map(str, sorted(missing_nums))), u_date))
 
             if target_rows:
+                prepared_wrong_rows = []
+                for s_name, u_code, nums_txt, u_date in target_rows:
+                    num_set = parse_numbers(nums_txt)
+                    if num_set:
+                        prepared_wrong_rows.append((s_name, u_code, sorted(num_set), u_date))
+
                 all_rep_counts_map = get_all_students_wrong_repeat_counts()
                 summary_student_counts = {}
                 all_target_full_codes = []
