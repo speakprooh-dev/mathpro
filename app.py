@@ -983,33 +983,135 @@ def get_chapter_types(chapter_id):
     except Exception:
         return []
 
-def save_problem_link(full_code, video_url):
-    full_code = full_code.strip().upper()
-    if len(full_code) < 4:
+def _clear_link_caches():
+    get_all_problem_link_set.clear()
+    get_batch_problem_link_info.clear()
+    get_unit_code_summary_list.clear()
+    get_problem_link_info.clear()
+    get_all_problem_links_searched.clear()
+
+def _ensure_problem_link_tombstones_table(conn, db_type):
+    c = conn.cursor()
+    if db_type == "postgres":
+        c.execute("""
+            CREATE TABLE IF NOT EXISTS problem_link_tombstones (
+                full_code TEXT PRIMARY KEY,
+                deleted_at TEXT
+            )
+        """)
+    else:
+        q(c, """
+            CREATE TABLE IF NOT EXISTS problem_link_tombstones (
+                full_code TEXT PRIMARY KEY,
+                deleted_at TEXT
+            )
+        """)
+
+
+def _upsert_problem_link_row(conn, db_type, full_code, video_url, now_str):
+    code_s = str(full_code or "").strip().upper()
+    url_s = str(video_url or "").strip()
+    if len(code_s) < 4 or not url_s:
         return False
-    unit_code = full_code[:-3]
-    prob_num = full_code[-3:]
+    unit_code = code_s[:-3]
+    prob_num = code_s[-3:]
+    c = conn.cursor()
+
+    _ensure_problem_link_tombstones_table(conn, db_type)
+    if db_type == "sqlite":
+        q(c, "DELETE FROM problem_links WHERE full_code = ?", (code_s,))
+        q(
+            c,
+            "INSERT INTO problem_links (full_code, unit_code, prob_num, video_url, updated_at) VALUES (?, ?, ?, ?, ?)",
+            (code_s, unit_code, prob_num, url_s, now_str),
+        )
+        q(c, "DELETE FROM problem_link_tombstones WHERE UPPER(TRIM(full_code)) = ?", (code_s,))
+    else:
+        c.execute(
+            """
+            INSERT INTO problem_links (full_code, unit_code, prob_num, video_url, updated_at)
+            VALUES (%s, %s, %s, %s, %s)
+            ON CONFLICT(full_code)
+            DO UPDATE SET
+                unit_code = EXCLUDED.unit_code,
+                prob_num = EXCLUDED.prob_num,
+                video_url = EXCLUDED.video_url,
+                updated_at = EXCLUDED.updated_at
+            """,
+            (code_s, unit_code, prob_num, url_s, now_str),
+        )
+        c.execute(
+            "DELETE FROM problem_link_tombstones WHERE UPPER(TRIM(full_code)) = %s",
+            (code_s,),
+        )
+    return True
+
+
+def _delete_problem_links_by_ids(conn, db_type, link_ids):
+    clean_ids = [int(x) for x in (link_ids or []) if x is not None]
+    if not clean_ids:
+        return 0
+    c = conn.cursor()
+    now_str = get_korean_now_str()
+    _ensure_problem_link_tombstones_table(conn, db_type)
+
+    placeholders = ", ".join(["%s" if db_type == "postgres" else "?"] * len(clean_ids))
+    q(c, f"SELECT UPPER(TRIM(full_code)) FROM problem_links WHERE id IN ({placeholders})", tuple(clean_ids))
+    codes_to_record = [str(r[0]).strip().upper() for r in c.fetchall() if r and r[0]]
+
+    q(c, f"DELETE FROM problem_links WHERE id IN ({placeholders})", tuple(clean_ids))
+
+    for code_s in set(codes_to_record):
+        if db_type == "sqlite":
+            q(
+                c,
+                """
+                INSERT INTO problem_link_tombstones (full_code, deleted_at)
+                VALUES (?, ?)
+                ON CONFLICT(full_code)
+                DO UPDATE SET deleted_at = excluded.deleted_at
+                """,
+                (code_s, now_str),
+            )
+        else:
+            c.execute(
+                """
+                INSERT INTO problem_link_tombstones (full_code, deleted_at)
+                VALUES (%s, %s)
+                ON CONFLICT (full_code)
+                DO UPDATE SET deleted_at = EXCLUDED.deleted_at
+                """,
+                (code_s, now_str),
+            )
+    return len(clean_ids)
+
+
+def save_problem_link(full_code, video_url):
+    code_s = str(full_code or "").strip().upper()
+    url_s = str(video_url or "").strip()
+    if len(code_s) < 4 or not url_s:
+        return False
     now_str = get_korean_now_str()
     conn, db_type = get_db_connection()
-    c = conn.cursor()
     try:
-        if db_type == "sqlite":
-            q(c, "DELETE FROM problem_links WHERE full_code = ?", (full_code,))
-            q(c, "INSERT INTO problem_links (full_code, unit_code, prob_num, video_url, updated_at) VALUES (?, ?, ?, ?, ?)", (full_code, unit_code, prob_num, video_url, now_str))
-        else:
-            q(c, "INSERT INTO problem_links (full_code, unit_code, prob_num, video_url, updated_at) VALUES (%s, %s, %s, %s, %s) ON CONFLICT(full_code) DO UPDATE SET video_url = %s, updated_at = %s", (full_code, unit_code, prob_num, video_url, now_str, video_url, now_str))
+        ok = _upsert_problem_link_row(conn, db_type, code_s, url_s, now_str)
         conn.commit()
-        _clear_link_caches()
-        return True
+        if ok:
+            _clear_link_caches()
+        return ok
     except Exception:
+        try:
+            conn.rollback()
+        except Exception:
+            pass
         return False
+
 
 def bulk_save_problem_links(text_data):
     lines = text_data.strip().split('\n')
     success_count = 0
     fail_count = 0
     conn, db_type = get_db_connection()
-    c = conn.cursor()
     now_str = get_korean_now_str()
     for line in lines:
         line = line.strip()
@@ -1020,15 +1122,11 @@ def bulk_save_problem_links(text_data):
             full_code = parts[0].strip().upper()
             video_url = parts[1].strip()
             if len(full_code) >= 4 and video_url.startswith("http"):
-                unit_code = full_code[:-3]
-                prob_num = full_code[-3:]
                 try:
-                    if db_type == "sqlite":
-                        q(c, "DELETE FROM problem_links WHERE full_code = ?", (full_code,))
-                        q(c, "INSERT INTO problem_links (full_code, unit_code, prob_num, video_url, updated_at) VALUES (?, ?, ?, ?, ?)", (full_code, unit_code, prob_num, video_url, now_str))
+                    if _upsert_problem_link_row(conn, db_type, full_code, video_url, now_str):
+                        success_count += 1
                     else:
-                        q(c, "INSERT INTO problem_links (full_code, unit_code, prob_num, video_url, updated_at) VALUES (%s, %s, %s, %s, %s) ON CONFLICT(full_code) DO UPDATE SET video_url = %s, updated_at = %s", (full_code, unit_code, prob_num, video_url, now_str, video_url, now_str))
-                    success_count += 1
+                        fail_count += 1
                 except Exception:
                     fail_count += 1
             else:
@@ -1038,6 +1136,19 @@ def bulk_save_problem_links(text_data):
     conn.commit()
     st.cache_data.clear()
     return success_count, fail_count
+
+
+def delete_problem_link(link_id):
+    conn, db_type = get_db_connection()
+    try:
+        _delete_problem_links_by_ids(conn, db_type, [link_id])
+        conn.commit()
+        _clear_link_caches()
+    except Exception:
+        try:
+            conn.rollback()
+        except Exception:
+            pass
 
 def get_problem_links_by_unit(unit_code):
     conn, _ = get_db_connection()
@@ -4547,9 +4658,7 @@ else:
                     if st.button("🗑️ 선택한 해설 링크 일괄 삭제하기", type="primary", use_container_width=True):
                         if links_to_delete:
                             conn, db_type = get_db_connection()
-                            c = conn.cursor()
-                            placeholders = ", ".join(["%s" if db_type == "postgres" else "?"] * len(links_to_delete))
-                            q(c, f"DELETE FROM problem_links WHERE id IN ({placeholders})", tuple(links_to_delete))
+                            _delete_problem_links_by_ids(conn, db_type, links_to_delete)
                             conn.commit()
                             _clear_link_caches()
                             get_all_problem_links_searched.clear()
