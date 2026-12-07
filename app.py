@@ -4862,7 +4862,7 @@ else:
                                     q(c_sub, "DELETE FROM online_test_sessions WHERE id = ?", (del_id,))
                                     q(c_sub, "DELETE FROM student_test_submissions WHERE student_name = ? AND test_title = ?", (del_stu, del_title))
                             conn_sub.commit()
-                            _clear_test_caches()
+                            st.cache_data.clear()
                             st.success(f"🎉 총 {len(sessions_to_bulk_delete)}개의 테스트가 한 번에 영구 삭제되었습니다!")
                             st.rerun()
             else:
