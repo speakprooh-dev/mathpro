@@ -1281,7 +1281,7 @@ def bulk_insert_daily_routines(student_name, text_data, active_days=None):
             )
         added_count += 1
     conn.commit()
-    _clear_routine_caches()
+    st.cache_data.clear()
     return added_count
 
 def update_routine_active_days(routine_id, day_indices):
