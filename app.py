@@ -2631,25 +2631,46 @@ if not st.session_state["teacher_authenticated"]:
             
             with st.container(border=True):
                 st.markdown("##### 📝 1. 나의 오답 및 질문 번호 저장/수정")
-                entered_unit_code = st.text_input("단원코드 입력 (예: B1353)", placeholder="예: B1353").strip().upper()
+
+                if "wrong_save_msg" in st.session_state and st.session_state["wrong_save_msg"]:
+                    st.success(st.session_state["wrong_save_msg"])
+                    st.session_state["wrong_save_msg"] = ""
+
+                entered_unit_code = st.text_input(
+                    "단원코드 입력 (예: B1353)",
+                    placeholder="예: B1353",
+                    key="wrong_unit_code_input",
+                ).strip().upper()
                 target_code = entered_unit_code if entered_unit_code else "B1353"
+
                 col_add, col_del = st.columns(2)
-                with col_add: add_txt = st.text_input("➕ 추가할 번호 (예: 15, 35)")
-                with col_del: del_txt = st.text_input("➖ 삭제할 번호 (예: 7)")
-                
+                with col_add:
+                    add_txt = st.text_input("➕ 추가할 번호 (예: 15, 35)", key="wrong_add_input")
+                with col_del:
+                    del_txt = st.text_input("➖ 삭제할 번호 (예: 7)", key="wrong_del_input")
+
                 if st.button("💾 오답 목록 저장하기", type="primary", use_container_width=True):
                     if entered_unit_code:
                         saved_pre = parse_numbers(get_student_wrong_entry(selected_student, target_code))
                         added_nums = parse_numbers(add_txt)
                         deleted_nums = parse_numbers(del_txt)
                         final_nums = (saved_pre | added_nums) - deleted_nums
+                        sorted_final = sorted(list(final_nums))
+
                         save_student_wrong_entry(
                             selected_student,
                             target_code,
-                            ", ".join(map(str, sorted(list(final_nums)))),
-                            target_nums_to_log=(added_nums - deleted_nums)
+                            ", ".join(map(str, sorted_final)),
+                            target_nums_to_log=(added_nums - deleted_nums),
                         )
-                        st.success("저장되었습니다!")
+
+                        final_str = ", ".join(map(str, sorted_final)) if sorted_final else "없음"
+                        st.session_state["wrong_save_msg"] = (
+                            f"저장되어서 입력칸이 초기화 되었습니다. ([{target_code}] 현재 저장 번호: {final_str})"
+                        )
+                        st.session_state["wrong_unit_code_input"] = ""
+                        st.session_state["wrong_add_input"] = ""
+                        st.session_state["wrong_del_input"] = ""
                         st.rerun()
                     else:
                         st.warning("단원코드를 먼저 입력해 주세요.")
