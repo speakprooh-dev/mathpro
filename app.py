@@ -2664,19 +2664,27 @@ if not st.session_state["teacher_authenticated"]:
                     saved_pre = parse_numbers(get_student_wrong_entry(selected_student, code_val))
                     added_nums = parse_numbers(add_val)
                     deleted_nums = parse_numbers(del_val)
-                    final_nums = (saved_pre | added_nums) - deleted_nums
-                    sorted_final = sorted(list(final_nums))
+
+                    just_added = sorted(list(added_nums - deleted_nums))
+                    just_deleted = sorted(list(deleted_nums & saved_pre))
+                    final_nums = sorted(list((saved_pre | added_nums) - deleted_nums))
 
                     save_student_wrong_entry(
                         selected_student,
                         code_val,
-                        ", ".join(map(str, sorted_final)),
+                        ", ".join(map(str, final_nums)),
                         target_nums_to_log=(added_nums - deleted_nums),
                     )
 
-                    final_str = ", ".join(map(str, sorted_final)) if sorted_final else "없음"
+                    parts = []
+                    if just_added:
+                        parts.append(f"추가: {', '.join(map(str, just_added))}")
+                    if just_deleted:
+                        parts.append(f"삭제: {', '.join(map(str, just_deleted))}")
+                    detail_str = " / ".join(parts) if parts else "변경 없음"
+
                     st.session_state["wrong_save_msg"] = (
-                        f"저장되어서 입력칸이 초기화 되었습니다. ([{code_val}] 현재 저장 번호: {final_str})"
+                        f"저장되어서 입력칸이 초기화 되었습니다. ([{code_val}] 방금 저장한 번호 - {detail_str})"
                     )
                     st.session_state["wrong_unit_code_input"] = ""
                     st.session_state["wrong_add_input"] = ""
