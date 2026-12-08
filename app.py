@@ -1885,8 +1885,7 @@ def check_subjective_answer(user_ans, real_ans):
 
 def build_master_answer_img_url(full_code):
     code_s = str(full_code or "").strip().upper()
-    project_id = "qfpclacalaaxbhhheosw"
-    base_url = f"https://{project_id}.supabase.co/storage/v1/object/public/master_answer"
+    base_url = "https://cdn.jsdelivr.net/gh/speakprooh-dev/mathpro@main/master_answer"
 
     if not code_s:
         return f"{base_url}/A114_ans_(001).png"
