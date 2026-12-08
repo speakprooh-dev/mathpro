@@ -1883,6 +1883,25 @@ def check_subjective_answer(user_ans, real_ans):
 
     return False
 
+def build_master_answer_img_url(full_code):
+    code_s = str(full_code or "").strip().upper()
+    project_id = "qfpclacalaaxbhhheosw"
+    base_url = f"https://{project_id}.supabase.co/storage/v1/object/public/master_answer"
+
+    if not code_s:
+        return f"{base_url}/A114_ans_(001).png"
+
+    m = re.match(r"^([A-Z0-9]+?)(\d{3})$", code_s)
+    if m:
+        u_part, num_3 = m.group(1), m.group(2)
+        return f"{base_url}/{u_part}_ans_({num_3}).png"
+
+    u_part = code_s[:3] if len(code_s) >= 3 else code_s
+    digits = "".join(filter(str.isdigit, code_s[3:]))
+    num_3 = digits[-3:].zfill(3) if digits else "001"
+    return f"{base_url}/{u_part}_ans_({num_3}).png"
+
+
 def detect_multiple_choice(ans_str, filename_str):
     ans_clean = str(ans_str or "").strip()
     fn_clean = str(filename_str or "").strip()
@@ -3068,13 +3087,7 @@ if not st.session_state["teacher_authenticated"]:
                                 else '<span style="color:gray; font-size:11px;">해설 준비중</span>'
                             )
 
-                            f_code = str(prob["full_code"]).strip()
-                            u_part = f_code[:4] if len(f_code) > 4 else "A114"
-                            num_part = f_code[4:] if len(f_code) > 4 else f_code
-                            n_digits = "".join(filter(str.isdigit, num_part))
-                            project_id = "qfpclacalaaxbhhheosw"
-                            target_filename = f"{u_part}_ans_({n_digits}).png"
-                            img_url = f"https://{project_id}.supabase.co/storage/v1/object/public/master_answer/{target_filename}"
+                            img_url = build_master_answer_img_url(prob["full_code"])
 
                             if r_ans and r_ans != "-":
                                 ans_display = f"<b style='color: #10B981;'>{r_ans}</b>"
@@ -3424,13 +3437,7 @@ if not st.session_state["teacher_authenticated"]:
                     
                                 with st.container(border=True):
                                     if is_essay:
-                                        f_code = str(q_code).strip()
-                                        u_part = f_code[:4] if len(f_code) > 4 else "A114"
-                                        num_part = f_code[4:] if len(f_code) > 4 else f_code
-                                        n_digits = "".join(filter(str.isdigit, num_part))
-                                        project_id = "qfpclacalaaxbhhheosw"
-                                        target_filename = f"{u_part}_ans_({n_digits}).png"
-                                        ans_img_url = f"https://{project_id}.supabase.co/storage/v1/object/public/master_answer/{target_filename}"
+                                        ans_img_url = build_master_answer_img_url(q_code)
                                         clean_real_txt = real_answer_txt.replace("@", "").strip()
                     
                                         st.markdown(f"**셀프채점 — {q_prob['order']}번 문제** <span style='color:#9CA3AF; font-size:12px;'>(연습장 풀이와 정답 비교)</span>", unsafe_allow_html=True)
@@ -4922,13 +4929,7 @@ else:
                             ox_badge = "⭕ 정답" if is_chk == 1 else "❌ 오답"
                             ox_color = "#10B981" if is_chk == 1 else "#EF4444"
 
-                            f_code_clean = p_code_upper
-                            u_part = f_code_clean[:4] if len(f_code_clean) > 4 else "A114"
-                            num_part = f_code_clean[4:] if len(f_code_clean) > 4 else f_code_clean
-                            n_digits = "".join(filter(str.isdigit, num_part))
-                            project_id = "qfpclacalaaxbhhheosw"
-                            target_filename = f"{u_part}_ans_({n_digits}).png"
-                            ans_img_url = f"https://{project_id}.supabase.co/storage/v1/object/public/master_answer/{target_filename}"
+                            ans_img_url = build_master_answer_img_url(p_code_upper)
 
                             if real_ans_val and real_ans_val != "-":
                                 clean_real_ans = real_ans_val.replace("@", "").strip()
