@@ -536,6 +536,64 @@ def restore_from_excel(uploaded_file):
     except Exception as e:
         return False, f"복구 중 오류 발생: {str(e)}"
 
+def _safe_clear_cache(fn):
+    try:
+        if fn is not None and hasattr(fn, "clear"):
+            fn.clear()
+    except Exception:
+        pass
+
+def _clear_curriculum_caches():
+    for fn in (get_subjects, get_chapters, get_chapter_types, get_student_milestones, get_milestone_progress):
+        _safe_clear_cache(fn)
+
+def _clear_homework_caches():
+    for fn in (
+        get_student_homework_dates,
+        get_student_homework_by_date,
+        get_all_students_homework_map,
+        get_all_student_homework,
+        get_student_homework_progress,
+        get_entire_homework_progress_map,
+        get_students_recent_homework_batch,
+        get_student_recent_homework_bundle,
+        get_homework_templates,
+    ):
+        _safe_clear_cache(fn)
+
+def _clear_routine_caches():
+    for fn in (
+        get_student_daily_routines,
+        get_student_daily_logs_by_date,
+        get_student_daily_logs_by_dates,
+        get_routine_completion_rate,
+        get_student_routine_streak,
+    ):
+        _safe_clear_cache(fn)
+
+def _clear_notice_caches():
+    for fn in (get_notices_for_student, get_all_notices):
+        _safe_clear_cache(fn)
+
+def _clear_test_caches():
+    for fn in (get_cached_all_sessions, get_cached_test_submission_summaries, get_cached_submission_detail):
+        _safe_clear_cache(fn)
+
+def _clear_wrong_caches():
+    for fn in (
+        get_student_wrong_entry,
+        get_all_student_wrong_entries,
+        get_student_wrong_note_codes,
+        get_student_wrong_repeat_counts,
+        get_all_students_wrong_repeat_counts,
+        get_student_wrong_solved_status,
+    ):
+        _safe_clear_cache(fn)
+    try:
+        st.cache_data.clear()
+    except Exception:
+        pass
+
 def cleanup_duplicate_wrong_logs():
     conn, db_type = get_db_connection()
     c = conn.cursor()
@@ -1183,13 +1241,6 @@ def get_all_problem_links_searched(search_filter=""):
     except Exception:
         return [], 0
 
-def delete_problem_link(link_id):
-    conn, _ = get_db_connection()
-    c = conn.cursor()
-    q(c, "DELETE FROM problem_links WHERE id = ?", (link_id,))
-    conn.commit()
-    _clear_link_caches()
-
 def add_notice(student_name, title, content):
     conn, _ = get_db_connection()
     c = conn.cursor()
@@ -1818,7 +1869,15 @@ def save_student_wrong_entry(student_name, unit_code, numbers_text, target_nums_
             q(c, "DELETE FROM student_wrong_entries WHERE student_name = ? AND unit_code = ?", (student_name, unit_code))
             q(c, "INSERT INTO student_wrong_entries (student_name, unit_code, numbers_text, updated_at) VALUES (?, ?, ?, ?)", (student_name, unit_code, numbers_text, today_str))
         else:
-            q(c, "INSERT INTO student_wrong_entries (student_name, unit_code, numbers_text, updated_at) VALUES (%s, %s, %s, %s) ON CONFLICT(student_name, unit_code) DO UPDATE SET numbers_text = ?, updated_at = ?", (student_name, unit_code, numbers_text, today_str, numbers_text, today_str))
+            c.execute(
+                """
+                INSERT INTO student_wrong_entries (student_name, unit_code, numbers_text, updated_at)
+                VALUES (%s, %s, %s, %s)
+                ON CONFLICT(student_name, unit_code)
+                DO UPDATE SET numbers_text = EXCLUDED.numbers_text, updated_at = EXCLUDED.updated_at
+                """,
+                (student_name, unit_code, numbers_text, today_str),
+            )
         
         for num in nums_to_log:
             if db_type == "sqlite":
@@ -3600,7 +3659,6 @@ if not st.session_state["teacher_authenticated"]:
                                         reolved_map[w_code] = (new_val != "")
                                         if new_val != "":
                                             st.session_state[empty_warn_key] = False
-                                        st.rerun()
                     
                             if st.button("✅ 다시 풀기 마치고 재채점 보기", type="primary", use_container_width=True, key=f"btn_finish_retry_bottom_{sess_id}"):
                                 if attempted_retry_cnt == 0:
