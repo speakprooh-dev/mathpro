@@ -784,15 +784,23 @@ def get_student_unit_accuracy_summary(student_name: str, days_limit: int = 30, d
         return []
 
     def _merge_unit_key_and_name(raw_code: str):
-        code = str(raw_code or "미분류").strip() or "미분류"
+        code = str(raw_code or "미분류").strip().upper() or "미분류"
         if code == "미분류":
             return ("미분류", "미분류", "")
-        m = re.search(r"(\d+)", code)
-        num_part = m.group(1) if m else ""
-        if num_part and num_part in UNIT_NAME_MAP:
-            # 접두사(A, B 등)가 달라도 같은 숫자 단원코드면 하나로 합산하되 코드는 모두 수집
-            return (f"NUM:{num_part}", code, UNIT_NAME_MAP[num_part])
-        unit_name = UNIT_NAME_MAP.get(code) or (UNIT_NAME_MAP.get(num_part) if num_part else "")
+
+        m = re.match(r"^([A-Z]*)(\d+)$", code)
+        if m:
+            prefix, num_part = m.group(1), m.group(2)
+            unit_name = UNIT_NAME_MAP.get(code) or UNIT_NAME_MAP.get(num_part) or ""
+            # 접두사 알파벳이 다르면(예: A1021 vs B1021) 다른 단원으로 분리 집계
+            # 접두사가 없거나 'A'인 경우 숫자 단원코드 기준으로 합산하되 원본 코드는 모두 표기
+            if prefix in ("", "A"):
+                group_key = f"NUM_A:{num_part}" if unit_name else f"RAW:{code}"
+            else:
+                group_key = f"PREFIX_{prefix}:{num_part}" if unit_name else f"RAW:{code}"
+            return (group_key, code, unit_name)
+
+        unit_name = UNIT_NAME_MAP.get(code) or ""
         return (f"RAW:{code}", code, unit_name)
 
     agg = {}
