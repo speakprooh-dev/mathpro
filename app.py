@@ -783,6 +783,17 @@ def get_student_unit_accuracy_summary(student_name: str, days_limit: int = 30, d
     except Exception:
         return []
 
+    def _merge_unit_key_and_label(raw_code: str):
+        code = str(raw_code or "미분류").strip() or "미분류"
+        if code == "미분류":
+            return ("미분류", "미분류")
+        m = re.search(r"(\d+)", code)
+        num_part = m.group(1) if m else ""
+        if num_part and num_part in UNIT_NAME_MAP:
+            # 접두사(A, B 등)가 달라도 같은 숫자 단원코드면 하나로 합산
+            return (f"NUM:{num_part}", f"{num_part} · {UNIT_NAME_MAP[num_part]}")
+        return (f"RAW:{code}", format_student_unit_label(code))
+
     agg = {}
     for t_title, c_date, u_code, tot_cnt, chk_cnt in raw_rows:
         parsed_d = extract_test_date(t_title, c_date)
@@ -791,22 +802,21 @@ def get_student_unit_accuracy_summary(student_name: str, days_limit: int = 30, d
             if dt_str > today_str or dt_str < cutoff_str:
                 continue
 
-        u_key = str(u_code or "미분류").strip() or "미분류"
-        if u_key not in agg:
-            agg[u_key] = {"total": 0, "checked": 0}
-        agg[u_key]["total"] += int(tot_cnt or 0)
-        agg[u_key]["checked"] += int(chk_cnt or 0)
+        group_key, display_label = _merge_unit_key_and_label(u_code)
+        if group_key not in agg:
+            agg[group_key] = {"label": display_label, "total": 0, "checked": 0}
+        agg[group_key]["total"] += int(tot_cnt or 0)
+        agg[group_key]["checked"] += int(chk_cnt or 0)
 
     result = []
-    for u_key in sorted(agg.keys()):
-        tot = agg[u_key]["total"]
-        chk = agg[u_key]["checked"]
+    for group_key, info in agg.items():
+        tot = info["total"]
+        chk = info["checked"]
         if tot <= 0:
             continue
-        wrong = max(0, tot - chk)
         rate = round((chk / tot) * 100, 1)
         result.append({
-            "단원": format_student_unit_label(u_key),
+            "단원": info["label"],
             "단원 정답률": f"{rate:g}%",
             "정답/총문항": f"{chk}/{tot}",
             "_rate_num": rate,
