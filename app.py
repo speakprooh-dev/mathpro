@@ -167,6 +167,12 @@ def get_db_connection():
             if conn.closed != 0:
                 st.cache_resource.clear()
                 conn = get_persistent_postgres_connection(conn_url)
+            try:
+                if conn.info.transaction_status != 0:
+                    conn.rollback()
+                conn.autocommit = True
+            except Exception:
+                pass
             return conn, "postgres"
         except Exception:
             pass
@@ -1092,7 +1098,7 @@ def init_db():
             c.execute('CREATE TABLE IF NOT EXISTS milestone_progress (student_name TEXT, milestone_id INTEGER, is_checked INTEGER, PRIMARY KEY (student_name, milestone_id))')
             c.execute('CREATE TABLE IF NOT EXISTS homework_progress (student_name TEXT, homework_id INTEGER, is_checked INTEGER, PRIMARY KEY (student_name, homework_id))')
             c.execute('CREATE TABLE IF NOT EXISTS student_homework_progress (student_name TEXT, student_hw_id INTEGER, is_checked INTEGER)')
-            c.execute('CREATE TABLE IF NOT EXISTS daily_routine_logs (student_name TEXT, routine_id TEXT, log_date TEXT, is_checked INTEGER)')
+            c.execute('CREATE TABLE IF NOT EXISTS daily_routine_logs (student_name TEXT, routine_id TEXT, log_date TEXT, is_checked INTEGER, PRIMARY KEY (student_name, routine_id, log_date))')
             c.execute('CREATE TABLE IF NOT EXISTS student_wrong_entries (student_name TEXT, unit_code TEXT, numbers_text TEXT, updated_at TEXT DEFAULT \'\')')
             c.execute('CREATE TABLE IF NOT EXISTS student_wrong_logs (id INTEGER PRIMARY KEY AUTOINCREMENT, student_name TEXT NOT NULL, unit_code TEXT NOT NULL, prob_num INTEGER NOT NULL, registered_date TEXT NOT NULL, created_at TEXT NOT NULL)')
             c.execute('CREATE UNIQUE INDEX IF NOT EXISTS idx_student_wrong_logs_unique ON student_wrong_logs (student_name, unit_code, prob_num, registered_date)')
@@ -1571,7 +1577,7 @@ def update_routine_title(routine_id, new_title):
     try:
         q(c, "UPDATE daily_routines SET title = ? WHERE id = ?", (cleaned, routine_id))
         conn.commit()
-        st.cache_data.clear()
+        _clear_routine_caches()
         return True
     except Exception as e:
         print(f"루틴 이름 변경 중 예외: {e}")
@@ -1976,14 +1982,14 @@ def update_student_homework_by_date(student_name, hw_date, text_data):
     q(c, "DELETE FROM student_homework_progress WHERE student_hw_id NOT IN (SELECT id FROM student_homework)")
     conn.commit()
     bulk_insert_student_homework(student_name, hw_date, text_data)
-    st.cache_data.clear()
+    _clear_homework_caches()
 
 def delete_student_homework_date(student_name, hw_date):
     conn, _ = get_db_connection()
     c = conn.cursor()
     q(c, "DELETE FROM student_homework WHERE student_name = ? AND hw_date = ?", (student_name, hw_date))
     conn.commit()
-    st.cache_data.clear()
+    _clear_homework_caches()
 
 @st.cache_data(ttl=60, show_spinner=False)
 def get_milestone_progress(student_name):
