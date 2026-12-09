@@ -1300,6 +1300,21 @@ def get_student_daily_routines(student_name, include_inactive=False):
             return [(r[0], r[1], True, idx + 1, list(ALL_WEEKDAYS)) for idx, r in enumerate(rows)]
         return [(r[0], r[1], list(ALL_WEEKDAYS)) for r in rows]
 
+def update_routine_title(routine_id, new_title):
+    cleaned = str(new_title or "").strip()
+    if not cleaned:
+        return False
+    conn, _ = get_db_connection()
+    c = conn.cursor()
+    try:
+        q(c, "UPDATE daily_routines SET title = ? WHERE id = ?", (cleaned, routine_id))
+        conn.commit()
+        st.cache_data.clear()
+        return True
+    except Exception as e:
+        print(f"루틴 이름 변경 중 예외: {e}")
+        return False
+
 def bulk_insert_daily_routines(student_name, text_data, active_days=None):
     conn, _ = get_db_connection()
     c = conn.cursor()
@@ -4080,7 +4095,25 @@ else:
                             if st.checkbox("삭제", key=f"chk_del_routine_{r_id}", label_visibility="collapsed"):
                                 routines_to_delete.append(r_id)
 
-                        with st.popover(f"🗓️ '{r_title}' 요일 설정 ({days_badge_txt})"):
+                        with st.popover(f"🗓️ '{r_title}' 요일·이름 설정 ({days_badge_txt})"):
+                            edited_title = st.text_input(
+                                "루틴 이름 수정",
+                                value=r_title,
+                                key=f"edit_rt_title_{selected_hw_student}_{r_id}",
+                            )
+                            if st.button("✏️ 이름 저장", key=f"btn_save_rt_title_{selected_hw_student}_{r_id}", use_container_width=True):
+                                cleaned_title = edited_title.strip()
+                                if not cleaned_title:
+                                    st.warning("루틴 이름을 입력해 주세요.")
+                                elif cleaned_title == r_title:
+                                    st.info("변경된 이름이 없습니다.")
+                                elif update_routine_title(r_id, cleaned_title):
+                                    st.success("루틴 이름이 수정되었습니다!")
+                                    st.rerun()
+                                else:
+                                    st.error("루틴 이름 수정 중 오류가 발생했습니다.")
+
+                            st.markdown("---")
                             edited_days = st.multiselect(
                                 "진행할 요일 선택",
                                 options=ALL_WEEKDAYS,
