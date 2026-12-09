@@ -576,8 +576,245 @@ def _clear_notice_caches():
         _safe_clear_cache(fn)
 
 def _clear_test_caches():
-    for fn in (get_cached_all_sessions, get_cached_test_submission_summaries, get_cached_submission_detail):
+    for fn in (
+        get_cached_all_sessions,
+        get_cached_test_submission_summaries,
+        get_cached_submission_detail,
+        get_student_unit_accuracy_summary,
+    ):
         _safe_clear_cache(fn)
+
+
+UNIT_NAME_MAP = {
+    "101": "다항식의 연산",
+    "1021": "나머지정리",
+    "1022": "인수분해",
+    "103": "복소수",
+    "104": "이차방정식",
+    "105": "이차방정식과 이차함수",
+    "106": "여러가지 방정식",
+    "107": "일차부등식",
+    "108": "이차부등식",
+    "109": "평면좌표",
+    "110": "직선의 방정식",
+    "111": "원의 방정식",
+    "112": "도형의 이동",
+    "162": "행렬",
+    "1131": "집합의 뜻과 표현",
+    "1132": "집합의 연산",
+    "114": "명제",
+    "115": "함수",
+    "116": "유리함수",
+    "117": "무리함수",
+    "118": "경우의수",
+    "119": "순열",
+    "120": "조합",
+    "121": "지수",
+    "122": "로그",
+    "1221": "상용로그",
+    "123": "지수함수",
+    "124": "로그함수",
+    "125": "삼각함수",
+    "126": "삼각함수의 그래프",
+    "127": "삼각함수의 활용",
+    "128": "등차수열",
+    "129": "등비수열",
+    "130": "수열의 합",
+    "131": "수학적 귀납법",
+    "132": "함수의 극한",
+    "133": "함수의 연속",
+    "134": "미분계수와 도함수",
+    "1351": "도함수의 활용1",
+    "1352": "도함수의 활용2",
+    "1353": "도함수의 활용3",
+    "136": "부정적분",
+    "137": "정적분",
+    "138": "정적분의 활용",
+    "139": "여러가지 순열",
+    "140": "중복조합과 이항정리",
+    "141": "확률의 뜻과 활용",
+    "142": "조건부확률",
+    "143": "확률변수와 확률분포",
+    "144": "이항분포와 정규분포",
+    "145": "통계적 추정",
+    "1461": "포물선",
+    "1462": "타원",
+    "1463": "쌍곡선",
+    "147": "이차곡선의접선의방정식",
+    "148": "평면벡터",
+    "149": "평면벡터의 성분과 내적",
+    "150": "직선과 원의 방정식",
+    "151": "공간도형",
+    "152": "공간좌표",
+    "153": "수열의 극한",
+    "154": "급수",
+    "1541": "등비급수",
+    "155": "지수함수로그함수의 미분",
+    "156": "삼각함수의 미분",
+    "157": "여러 가지 미분법",
+    "1581": "도함수의 활용1",
+    "1582": "도함수의 활용2",
+    "159": "여러 가지 적분법",
+    "160": "정적분",
+    "161": "정적분의 활용",
+}
+
+
+def format_student_unit_label(raw_code: str) -> str:
+    code = str(raw_code or "미분류").strip()
+    if not code or code == "미분류":
+        return "미분류"
+    m = re.search(r"(\d+)", code)
+    num_part = m.group(1) if m else ""
+    unit_name = UNIT_NAME_MAP.get(code) or (UNIT_NAME_MAP.get(num_part) if num_part else "")
+    return f"{code} · {unit_name}" if unit_name else code
+
+
+@st.cache_data(ttl=120, show_spinner=False)
+def get_student_unit_accuracy_summary(student_name: str, days_limit: int = 30, db_mode_key: str = "supabase"):
+    if not student_name:
+        return []
+    conn, db_type = get_db_connection()
+    c = conn.cursor()
+
+    today_obj = get_korean_today()
+    today_str = str(today_obj)
+    cutoff_str = str(today_obj - timedelta(days=max(1, int(days_limit)) - 1))
+
+    try:
+        if db_type == "postgres":
+            c.execute(
+                """
+                WITH sub_dedup AS (
+                    SELECT DISTINCT ON (
+                        sub.student_name,
+                        sub.test_title,
+                        TRIM(COALESCE(sub.problem_id, ''))
+                    )
+                        sub.student_name,
+                        sub.test_title,
+                        TRIM(COALESCE(sub.problem_id, '')) AS problem_id,
+                        COALESCE(sub.is_checked, 0) AS is_checked,
+                        COALESCE(sub.submitted_at, '') AS submitted_at
+                    FROM student_test_submissions sub
+                    WHERE sub.student_name = %s
+                    ORDER BY
+                        sub.student_name,
+                        sub.test_title,
+                        TRIM(COALESCE(sub.problem_id, '')),
+                        COALESCE(sub.submitted_at, '') DESC,
+                        sub.id DESC
+                ),
+                mapped AS (
+                    SELECT
+                        s.id AS session_id,
+                        s.test_title,
+                        COALESCE(SUBSTRING(s.created_at FROM 1 FOR 10), '') AS created_date,
+                        COALESCE(
+                            NULLIF(TRIM(pl.unit_code), ''),
+                            NULLIF(TRIM(i.unit_code), ''),
+                            CASE
+                                WHEN sd.problem_id ~ '^A[0-9]{6}$' THEN SUBSTRING(sd.problem_id FROM 1 FOR 4)
+                                WHEN sd.problem_id ~ '^[0-9]{7}$' THEN SUBSTRING(sd.problem_id FROM 1 FOR 4)
+                                WHEN sd.problem_id ~ '^[0-9]{6}$' THEN SUBSTRING(sd.problem_id FROM 1 FOR 3)
+                                WHEN sd.problem_id ~ '^A[0-9]{7,}$' THEN SUBSTRING(sd.problem_id FROM 1 FOR 5)
+                                ELSE NULL
+                            END,
+                            '미분류'
+                        ) AS unit_code,
+                        sd.is_checked
+                    FROM sub_dedup sd
+                    JOIN online_test_sessions s
+                        ON s.student_name = sd.student_name
+                       AND s.test_title = sd.test_title
+                    LEFT JOIN problem_links pl
+                        ON UPPER(TRIM(COALESCE(pl.full_code, ''))) = UPPER(sd.problem_id)
+                    LEFT JOIN LATERAL (
+                        SELECT unit_code
+                        FROM online_test_items it
+                        WHERE it.session_id = s.id
+                          AND (
+                              TRIM(COALESCE(it.prob_num, '')) = TRIM(COALESCE(pl.prob_num, ''))
+                              OR TRIM(COALESCE(it.prob_num, '')) = sd.problem_id
+                          )
+                        LIMIT 1
+                    ) i ON TRUE
+                )
+                SELECT test_title, created_date, unit_code, COUNT(*) AS tot_cnt, SUM(CASE WHEN is_checked != 0 THEN 1 ELSE 0 END) AS chk_cnt
+                FROM mapped
+                GROUP BY test_title, created_date, unit_code
+                """,
+                (student_name,),
+            )
+            raw_rows = c.fetchall()
+        else:
+            q(
+                c,
+                """
+                SELECT s.test_title, substr(COALESCE(s.created_at, ''), 1, 10), sub.problem_id, COALESCE(sub.is_checked, 0)
+                FROM student_test_submissions sub
+                LEFT JOIN online_test_sessions s
+                    ON s.student_name = sub.student_name AND s.test_title = sub.test_title
+                WHERE sub.student_name = ?
+                ORDER BY sub.id DESC
+                """,
+                (student_name,),
+            )
+            seen_keys = set()
+            raw_rows = []
+            for t_title, c_date, p_id, is_chk in c.fetchall():
+                pid_clean = str(p_id or "").strip().upper()
+                dedup_key = (str(t_title or ""), pid_clean)
+                if dedup_key in seen_keys:
+                    continue
+                seen_keys.add(dedup_key)
+                m_a6 = re.match(r"^(A\d{6})\d*$", pid_clean)
+                m_7 = re.match(r"^(\d{7})\d*$", pid_clean)
+                m_6 = re.match(r"^(\d{6})\d*$", pid_clean)
+                if m_a6:
+                    u_code = m_a6.group(1)[:4]
+                elif m_7:
+                    u_code = m_7.group(1)[:4]
+                elif m_6:
+                    u_code = m_6.group(1)[:3]
+                else:
+                    u_code = "미분류"
+                raw_rows.append((t_title or "", c_date or "", u_code, 1, 1 if int(is_chk or 0) != 0 else 0))
+    except Exception:
+        return []
+
+    agg = {}
+    for t_title, c_date, u_code, tot_cnt, chk_cnt in raw_rows:
+        parsed_d = extract_test_date(t_title, c_date)
+        dt_str = str(parsed_d) if parsed_d else str(c_date or "")[:10]
+        if days_limit and dt_str:
+            if dt_str > today_str or dt_str < cutoff_str:
+                continue
+
+        u_key = str(u_code or "미분류").strip() or "미분류"
+        if u_key not in agg:
+            agg[u_key] = {"total": 0, "checked": 0}
+        agg[u_key]["total"] += int(tot_cnt or 0)
+        agg[u_key]["checked"] += int(chk_cnt or 0)
+
+    result = []
+    for u_key in sorted(agg.keys()):
+        tot = agg[u_key]["total"]
+        chk = agg[u_key]["checked"]
+        if tot <= 0:
+            continue
+        wrong = max(0, tot - chk)
+        rate = round((chk / tot) * 100, 1)
+        result.append({
+            "단원": format_student_unit_label(u_key),
+            "정답/총문항": f"{chk}/{tot}",
+            "단원 정답률": f"{rate:g}%",
+            "오답": f"{wrong}문항",
+            "_rate_num": rate,
+        })
+
+    result.sort(key=lambda x: x["_rate_num"])
+    return [{k: v for k, v in row.items() if k != "_rate_num"} for row in result]
 
 def _clear_wrong_caches():
     for fn in (
@@ -2388,6 +2625,25 @@ if not st.session_state["teacher_authenticated"]:
             safe_routine_progress = max(0.0, min(1.0, (routine_rate / 100) if routine_rate > 0 else 0.0))
             with cols_r[0]: st.progress(safe_routine_progress)
             with cols_r[1]: st.markdown(f"<div style='text-align:right; font-weight:bold; color:#F59E0B;'>{routine_rate}%</div>", unsafe_allow_html=True)
+
+        with st.expander("📈 단원별 테스트 정답률 보기 (정답률 낮은 순)", expanded=False):
+            stu_days_opt = st.selectbox(
+                "조회 기간",
+                options=[14, 30, 90],
+                index=1,
+                format_func=lambda d: f"최근 {d}일",
+                key=f"stu_unit_acc_days_{selected_student}"
+            )
+            cur_stu_db_mode = st.session_state.get("student_db_mode", "supabase")
+            unit_acc_rows = get_student_unit_accuracy_summary(
+                selected_student,
+                days_limit=stu_days_opt,
+                db_mode_key=cur_stu_db_mode,
+            )
+            if unit_acc_rows:
+                st.dataframe(pd.DataFrame(unit_acc_rows), use_container_width=True, hide_index=True)
+            else:
+                st.caption("선택한 기간에 집계된 온라인 테스트 단원 기록이 없습니다.")
 
         tab1, tab2, tab3, tab4 = st.tabs(["📘 개념 진도", "📚 날짜별 숙제", "💬 오답·질문 관리", "📝 온라인 테스트"])
 
