@@ -2640,7 +2640,23 @@ if not st.session_state["teacher_authenticated"]:
                 db_mode_key=cur_stu_db_mode,
             )
             if unit_acc_rows:
-                st.dataframe(pd.DataFrame(unit_acc_rows), use_container_width=True, hide_index=True)
+                all_unit_labels = [row["단원"] for row in unit_acc_rows]
+                filter_key = f"stu_unit_filter_{selected_student}"
+                # 기본값은 전체 노출하되, 학생/선생님이 원하지 않는 단원을 빼면 세션에 기억됨
+                selected_unit_labels = st.multiselect(
+                    "표시할 단원 선택 (지금 공부 중인 단원만 남기세요)",
+                    options=all_unit_labels,
+                    default=st.session_state.get(filter_key, all_unit_labels),
+                    key=filter_key,
+                )
+                filtered_rows = [
+                    row for row in unit_acc_rows
+                    if row["단원"] in selected_unit_labels
+                ]
+                if filtered_rows:
+                    st.dataframe(pd.DataFrame(filtered_rows), use_container_width=True, hide_index=True)
+                else:
+                    st.caption("선택된 단원이 없습니다. 위에서 표시할 단원을 선택해 주세요.")
             else:
                 st.caption("선택한 기간에 집계된 온라인 테스트 단원 기록이 없습니다.")
 
