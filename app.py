@@ -2642,8 +2642,35 @@ if not st.session_state["teacher_authenticated"]:
             if unit_acc_rows:
                 all_unit_labels = [row["단원"] for row in unit_acc_rows]
                 filter_key = f"stu_unit_filter_{selected_student}"
+
+                def _normalize_ch_name(txt: str) -> str:
+                    s = str(txt or "").strip()
+                    s = re.sub(r"^\d+[\.\)\s-]+", "", s)
+                    s = re.sub(r"[^가-힣A-Za-z0-9]", "", s).lower()
+                    return s
+
+                assigned_ch_norms = {
+                    _normalize_ch_name(m[2])
+                    for m in (milestones or [])
+                    if len(m) > 2 and _normalize_ch_name(m[2])
+                }
+
+                default_assigned_labels = []
+                if assigned_ch_norms:
+                    for lbl in all_unit_labels:
+                        # "1021 · 나머지정리"에서 단원명 부분만 추출해 비교
+                        pure_name = lbl.split("·", 1)[1].strip() if "·" in lbl else lbl
+                        norm_lbl = _normalize_ch_name(pure_name)
+                        if norm_lbl and any(
+                            (norm_lbl in ac) or (ac in norm_lbl)
+                            for ac in assigned_ch_norms
+                        ):
+                            default_assigned_labels.append(lbl)
+
+                initial_defaults = default_assigned_labels if default_assigned_labels else list(all_unit_labels)
+
                 if filter_key not in st.session_state:
-                    st.session_state[filter_key] = all_unit_labels
+                    st.session_state[filter_key] = initial_defaults
 
                 # 새 단원이 추가된 경우 기존 선택값 유지하되 유효한 옵션만 반영
                 current_saved = [x for x in st.session_state[filter_key] if x in all_unit_labels]
