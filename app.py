@@ -2642,13 +2642,26 @@ if not st.session_state["teacher_authenticated"]:
             if unit_acc_rows:
                 all_unit_labels = [row["단원"] for row in unit_acc_rows]
                 filter_key = f"stu_unit_filter_{selected_student}"
-                # 기본값은 전체 노출하되, 학생/선생님이 원하지 않는 단원을 빼면 세션에 기억됨
-                selected_unit_labels = st.multiselect(
-                    "표시할 단원 선택 (지금 공부 중인 단원만 남기세요)",
-                    options=all_unit_labels,
-                    default=st.session_state.get(filter_key, all_unit_labels),
-                    key=filter_key,
-                )
+                if filter_key not in st.session_state:
+                    st.session_state[filter_key] = all_unit_labels
+
+                # 새 단원이 추가된 경우 기존 선택값 유지하되 유효한 옵션만 반영
+                current_saved = [x for x in st.session_state[filter_key] if x in all_unit_labels]
+                if len(current_saved) != len(st.session_state[filter_key]):
+                    st.session_state[filter_key] = current_saved
+
+                col_f1, col_f2 = st.columns([3.2, 1.3])
+                with col_f1:
+                    selected_unit_labels = st.multiselect(
+                        "표시할 단원 선택 (×로 빼고, 칸 클릭해 다시 추가)",
+                        options=all_unit_labels,
+                        key=filter_key,
+                    )
+                with col_f2:
+                    st.markdown("<div style='height: 28px;'></div>", unsafe_allow_html=True)
+                    if st.button("↩️ 전체 보기", key=f"btn_reset_unit_filter_{selected_student}", use_container_width=True):
+                        st.session_state[filter_key] = list(all_unit_labels)
+                        st.rerun()
                 filtered_rows = [
                     row for row in unit_acc_rows
                     if row["단원"] in selected_unit_labels
