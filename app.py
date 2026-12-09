@@ -807,9 +807,8 @@ def get_student_unit_accuracy_summary(student_name: str, days_limit: int = 30, d
         rate = round((chk / tot) * 100, 1)
         result.append({
             "단원": format_student_unit_label(u_key),
-            "정답/총문항": f"{chk}/{tot}",
             "단원 정답률": f"{rate:g}%",
-            "오답": f"{wrong}문항",
+            "정답/총문항": f"{chk}/{tot}",
             "_rate_num": rate,
         })
 
