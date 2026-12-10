@@ -1265,10 +1265,26 @@ def delete_student(name):
 
 @st.cache_data(ttl=300, show_spinner=False)
 def get_subjects():
-    conn, _ = get_db_connection()
-    c = conn.cursor()
-    q(c, "SELECT id, name FROM subjects ORDER BY id")
-    return c.fetchall()
+    for attempt in range(2):
+        conn = None
+        try:
+            conn, _ = get_db_connection()
+            c = conn.cursor()
+            q(c, "SELECT id, name FROM subjects ORDER BY id")
+            return c.fetchall()
+        except Exception:
+            try:
+                if conn is not None:
+                    conn.rollback()
+            except Exception:
+                pass
+            if attempt == 0:
+                try:
+                    st.cache_resource.clear()
+                except Exception:
+                    pass
+                continue
+            return []
 
 def add_subject(name):
     conn, _ = get_db_connection()
@@ -1285,16 +1301,34 @@ def add_subject(name):
 
 @st.cache_data(ttl=300, show_spinner=False)
 def get_chapters():
-    conn, _ = get_db_connection()
-    c = conn.cursor()
-    q(c, "SELECT id, subject, name FROM chapters")
-    rows = c.fetchall()
-    def natural_sort_key(ch):
-        subject, name = ch[1], ch[2]
-        match = re.search(r'(\d+)', name)
-        num = int(match.group(1)) if match else 0
-        return (subject, num, name)
-    return sorted(rows, key=natural_sort_key)
+    for attempt in range(2):
+        conn = None
+        try:
+            conn, _ = get_db_connection()
+            c = conn.cursor()
+            q(c, "SELECT id, subject, name FROM chapters")
+            rows = c.fetchall()
+
+            def natural_sort_key(ch):
+                subject, name = ch[1], ch[2]
+                match = re.search(r'(\d+)', name)
+                num = int(match.group(1)) if match else 0
+                return (subject, num, name)
+
+            return sorted(rows, key=natural_sort_key)
+        except Exception:
+            try:
+                if conn is not None:
+                    conn.rollback()
+            except Exception:
+                pass
+            if attempt == 0:
+                try:
+                    st.cache_resource.clear()
+                except Exception:
+                    pass
+                continue
+            return []
 
 @st.cache_data(ttl=120, show_spinner=False)
 def get_chapter_types(chapter_id):
