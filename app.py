@@ -1192,13 +1192,27 @@ def log_student_visit(student_name):
 
 @st.cache_data(ttl=300, show_spinner=False)
 def get_students():
-    try:
-        conn, _ = get_db_connection()
-        c = conn.cursor()
-        q(c, "SELECT name FROM students ORDER BY name")
-        return [r[0] for r in c.fetchall()]
-    except Exception:
-        return []
+    for attempt in range(2):
+        conn = None
+        try:
+            conn, _ = get_db_connection()
+            c = conn.cursor()
+            q(c, "SELECT name FROM students ORDER BY name")
+            return [r[0] for r in c.fetchall()]
+        except Exception as e:
+            try:
+                if conn is not None:
+                    conn.rollback()
+            except Exception:
+                pass
+            if attempt == 0:
+                try:
+                    st.cache_resource.clear()
+                except Exception:
+                    pass
+                continue
+            print(f"학생 목록 조회 실패: {e}")
+            return []
 
 @st.cache_data(ttl=300, show_spinner=False)
 def get_student_drive_url(name):
