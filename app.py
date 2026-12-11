@@ -2897,9 +2897,18 @@ if not st.session_state["teacher_authenticated"]:
                         title = hw_tuple[1]
                         due_date = hw_tuple[2] if len(hw_tuple) > 2 else ""
 
-                        if title.startswith("💬 [선생님 메시지]:"):
-                            st.info(f"📌 **선생님의 한마디**: {title.replace('💬 [선생님 메시지]:', '').strip()}")
+                        clean_t = str(title or "").strip()
+                        is_teacher_msg = (
+                            clean_t.startswith("💬 [선생님 메시지]:")
+                            or clean_t.startswith("[선생님 메시지]:")
+                            or clean_t.startswith("💬 [선생님 메시지]")
+                            or clean_t.startswith("[선생님 메시지]")
+                        )
+                        if is_teacher_msg:
+                            msg_body = re.sub(r"^(?:💬\s*)?\[선생님 메시지\]\s*:?\s*", "", clean_t).strip()
+                            st.info(f"📌 **선생님의 한마디**: {msg_body}")
                         else:
+                            # 체크박스 렌더링
                             default_val = h_progress.get(h_id, False)
                             chk_key = f"s_hw_{selected_student}_{target_date_str}_{h_id}_{h_idx}"
 
