@@ -4590,6 +4590,7 @@ if not st.session_state["teacher_authenticated"]:
                                           (selected_student, selected_test_title, res["full_code"], res["user_ans"], res["is_correct"], "", now_str))
         
                                 was_completed = int(current_active_info[3] or 0)
+                                print(f"[제출 확인] student={selected_student!r}, session_id={selected_session_id}, was_completed={was_completed}")
                                 q(c_test, "UPDATE online_test_sessions SET is_completed = 1 WHERE id = ?", (selected_session_id,))
                                 conn_test.commit()
 
