@@ -847,6 +847,102 @@ def get_student_unit_accuracy_summary(student_name: str, days_limit: int = 30, d
     result.sort(key=lambda x: x["_rate_num"])
     return [{k: v for k, v in row.items() if k != "_rate_num"} for row in result]
 
+def _calc_type_accuracy_status(pct: float) -> str:
+    if pct < 60.0:
+        return "보완 필요"
+    if pct < 80.0:
+        return "보통"
+    return "안정"
+
+
+@st.cache_data(ttl=120, show_spinner=False)
+def get_student_type_accuracy_rows(student_name: str, unit_code_filter: str = "", db_mode_key: str = "supabase"):
+    """
+    student_type_stats 테이블에서 학생(및 선택적 단원코드)별 유형 정답률을 집계합니다.
+    반환: [{"unit_code": ..., "type_num": ..., "pct": ..., "pct_disp": ..., "ratio_disp": ..., "status_disp": ...}, ...]
+    """
+    if not student_name:
+        return []
+    conn, db_type = get_db_connection()
+    c = conn.cursor()
+    u_filter = str(unit_code_filter or "").strip().upper()
+
+    try:
+        if u_filter:
+            if db_type == "postgres":
+                c.execute(
+                    """
+                    SELECT unit_code, type_num, COALESCE(correct_cnt, 0), COALESCE(total_cnt, 0)
+                    FROM student_type_stats
+                    WHERE student_name = %s AND UPPER(TRIM(unit_code)) = %s
+                    """,
+                    (student_name, u_filter),
+                )
+            else:
+                q(
+                    c,
+                    """
+                    SELECT unit_code, type_num, COALESCE(correct_cnt, 0), COALESCE(total_cnt, 0)
+                    FROM student_type_stats
+                    WHERE student_name = ? AND UPPER(TRIM(unit_code)) = ?
+                    """,
+                    (student_name, u_filter),
+                )
+        else:
+            if db_type == "postgres":
+                c.execute(
+                    """
+                    SELECT unit_code, type_num, COALESCE(correct_cnt, 0), COALESCE(total_cnt, 0)
+                    FROM student_type_stats
+                    WHERE student_name = %s
+                    """,
+                    (student_name,),
+                )
+            else:
+                q(
+                    c,
+                    """
+                    SELECT unit_code, type_num, COALESCE(correct_cnt, 0), COALESCE(total_cnt, 0)
+                    FROM student_type_stats
+                    WHERE student_name = ?
+                    """,
+                    (student_name,),
+                )
+        raw = c.fetchall()
+    except Exception:
+        return []
+
+    agg = {}
+    for u_raw, t_raw, c_cnt, t_cnt in raw:
+        tot_i = int(t_cnt or 0)
+        if tot_i <= 0:
+            continue
+        cor_i = int(c_cnt or 0)
+        u_c = str(u_raw or "").strip().upper()
+        t_n = str(t_raw or "-").strip() or "-"
+        key = (u_c, t_n)
+        if key not in agg:
+            agg[key] = [0, 0]
+        agg[key][0] += cor_i
+        agg[key][1] += tot_i
+
+    out = []
+    for (u_c, t_n), (cor_s, tot_s) in agg.items():
+        if tot_s <= 0:
+            continue
+        pct = round((cor_s / tot_s) * 100.0, 1)
+        out.append({
+            "unit_code": u_c,
+            "type_num": t_n,
+            "pct": pct,
+            "pct_disp": f"{pct:.1f}%",
+            "ratio_disp": f"{cor_s}/{tot_s}",
+            "status_disp": _calc_type_accuracy_status(pct),
+        })
+
+    out.sort(key=lambda r: (r["unit_code"], r["type_num"]))
+    return out
+
 def _clear_wrong_caches():
     for fn in (
         get_student_wrong_entry,
