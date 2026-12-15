@@ -1076,6 +1076,107 @@ def render_unit_type_accuracy_box(student_name: str, unit_code: str, db_mode_key
         unsafe_allow_html=True,
     )
 
+def upsert_student_type_stat(student_name: str, unit_code: str, type_num: str, add_correct: int, add_total: int):
+    s_name = str(student_name or "").strip()
+    u_code = str(unit_code or "").strip().upper()
+    t_num = str(type_num or "").strip()
+    c_add = int(add_correct or 0)
+    t_add = int(add_total or 0)
+
+    if not s_name or not u_code or not t_num or t_add <= 0:
+        return
+
+    now_str = get_korean_now_str()
+    conn, db_type = get_db_connection()
+    c = conn.cursor()
+
+    try:
+        if db_type == "postgres":
+            c.execute(
+                """
+                CREATE TABLE IF NOT EXISTS public.student_type_stats (
+                    student_name TEXT NOT NULL,
+                    unit_code TEXT NOT NULL,
+                    type_num TEXT NOT NULL,
+                    correct_cnt INTEGER NOT NULL DEFAULT 0,
+                    total_cnt INTEGER NOT NULL DEFAULT 0,
+                    updated_at TEXT DEFAULT CURRENT_TIMESTAMP,
+                    PRIMARY KEY (student_name, unit_code, type_num)
+                );
+                """
+            )
+            c.execute(
+                """
+                INSERT INTO public.student_type_stats
+                    (student_name, unit_code, type_num, correct_cnt, total_cnt, updated_at)
+                VALUES (%s, %s, %s, %s, %s, %s)
+                ON CONFLICT (student_name, unit_code, type_num)
+                DO UPDATE SET
+                    correct_cnt = public.student_type_stats.correct_cnt + EXCLUDED.correct_cnt,
+                    total_cnt = public.student_type_stats.total_cnt + EXCLUDED.total_cnt,
+                    updated_at = EXCLUDED.updated_at;
+                """,
+                (s_name, u_code, t_num, c_add, t_add, now_str),
+            )
+        else:
+            q(
+                c,
+                """
+                INSERT INTO student_type_stats
+                    (student_name, unit_code, type_num, correct_cnt, total_cnt, updated_at)
+                VALUES (?, ?, ?, ?, ?, ?)
+                ON CONFLICT(student_name, unit_code, type_num)
+                DO UPDATE SET
+                    correct_cnt = student_type_stats.correct_cnt + excluded.correct_cnt,
+                    total_cnt = student_type_stats.total_cnt + excluded.total_cnt,
+                    updated_at = excluded.updated_at
+                """,
+                (s_name, u_code, t_num, c_add, t_add, now_str),
+            )
+        conn.commit()
+        get_student_type_accuracy_rows.clear()
+    except Exception as e:
+        try:
+            conn.rollback()
+        except Exception:
+            pass
+        print(f"student_type_stats 반영 오류: {e}")
+
+
+def apply_test_results_to_type_stats(student_name: str, results: list, type_lookup_map: dict = None):
+    """
+    results: [{"unit_code": ..., "prob_num": ..., "full_code": ..., "is_correct": 0/1}, ...]
+    type_lookup_map: 선택적 {(unit_code, prob_num): type_num} 또는 {full_code: type_num}
+    """
+    lookup = type_lookup_map or {}
+    grouped = {}
+
+    for r in results or []:
+        u_code = str(r.get("unit_code") or "").strip().upper()
+        p_num = str(r.get("prob_num") or "").strip()
+        f_code = str(r.get("full_code") or "").strip().upper()
+        if not u_code or u_code == "TEST":
+            continue
+
+        t_num = (
+            lookup.get((u_code, p_num))
+            or lookup.get((u_code, p_num.lstrip("0")))
+            or lookup.get(f_code)
+            or ""
+        )
+        t_num = str(t_num or "").strip()
+        if not t_num:
+            continue
+
+        key = (u_code, t_num)
+        if key not in grouped:
+            grouped[key] = [0, 0]
+        grouped[key][1] += 1
+        if int(r.get("is_correct") or 0) == 1:
+            grouped[key][0] += 1
+
+    for (u_code, t_num), (c_sum, t_sum) in grouped.items():
+        upsert_student_type_stat(student_name, u_code, t_num, c_sum, t_sum)
 
 def _clear_wrong_caches():
     for fn in (
@@ -4528,6 +4629,11 @@ if not st.session_state["teacher_authenticated"]:
         
                                 q(c_test, "UPDATE online_test_sessions SET is_completed = 1 WHERE id = ?", (selected_session_id,))
                                 conn_test.commit()
+                                apply_test_results_to_type_stats(
+                                    student_name=selected_student,
+                                    results=all_results,
+                                    type_lookup_map={},  # 문항별 type_num 매핑 딕셔너리가 생기면 여기에 전달
+                                )
                                 _clear_test_caches()
                                 st.success("✅ 완료 처리되었습니다!")
         
