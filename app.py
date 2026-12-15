@@ -4589,14 +4589,16 @@ if not st.session_state["teacher_authenticated"]:
                                 was_completed = int(current_active_info[3] or 0)
                                 q(c_test, "UPDATE online_test_sessions SET is_completed = 1 WHERE id = ?", (selected_session_id,))
                                 conn_test.commit()
+
+                                lookup_map = build_type_lookup_map(problem_list)
                                 if was_completed == 0:
                                     apply_test_results_to_type_stats(
                                         student_name=selected_student,
                                         results=all_results,
-                                        type_lookup_map=build_type_lookup_map(problem_list),
+                                        type_lookup_map=lookup_map,
                                     )
-                                _clear_test_caches()
-                                st.success("✅ 완료 처리되었습니다!")
+                                else:
+                                    st.toast("이미 완료 처리된 테스트라 유형별 누적 통계는 추가 반영되지 않았습니다.")
         
                             except Exception as db_err:
                                 st.error(f"⚠️ 제출 데이터 저장 중 오류가 발생했습니다: {db_err}")
