@@ -1080,6 +1080,7 @@ def upsert_student_type_stat(student_name: str, unit_code: str, type_num: str, a
             conn.rollback()
         except Exception:
             pass
+        st.toast(f"type_stats 반영 오류: {e}")
         print(f"student_type_stats 반영 오류: {e}")
 
 
