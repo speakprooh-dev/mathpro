@@ -940,8 +940,142 @@ def get_student_type_accuracy_rows(student_name: str, unit_code_filter: str = ""
             "status_disp": _calc_type_accuracy_status(pct),
         })
 
+    result.sort(key=lambda x: x["_rate_num"])
+    return [{k: v for k, v in row.items() if k != "_rate_num"} for row in result]
+
+
+def _calc_type_accuracy_status(pct: float) -> str:
+    if pct < 60.0:
+        return "보완 필요"
+    if pct < 80.0:
+        return "보통"
+    return "안정"
+
+
+@st.cache_data(ttl=120, show_spinner=False)
+def get_student_type_accuracy_rows(student_name: str, unit_code_filter: str = "", db_mode_key: str = "supabase"):
+    if not student_name:
+        return []
+    conn, db_type = get_db_connection()
+    c = conn.cursor()
+    u_filter = str(unit_code_filter or "").strip().upper()
+
+    try:
+        if u_filter:
+            if db_type == "postgres":
+                c.execute(
+                    """
+                    SELECT unit_code, type_num, COALESCE(correct_cnt, 0), COALESCE(total_cnt, 0)
+                    FROM student_type_stats
+                    WHERE student_name = %s AND UPPER(TRIM(unit_code)) = %s
+                    """,
+                    (student_name, u_filter),
+                )
+            else:
+                q(
+                    c,
+                    """
+                    SELECT unit_code, type_num, COALESCE(correct_cnt, 0), COALESCE(total_cnt, 0)
+                    FROM student_type_stats
+                    WHERE student_name = ? AND UPPER(TRIM(unit_code)) = ?
+                    """,
+                    (student_name, u_filter),
+                )
+        else:
+            if db_type == "postgres":
+                c.execute(
+                    """
+                    SELECT unit_code, type_num, COALESCE(correct_cnt, 0), COALESCE(total_cnt, 0)
+                    FROM student_type_stats
+                    WHERE student_name = %s
+                    """,
+                    (student_name,),
+                )
+            else:
+                q(
+                    c,
+                    """
+                    SELECT unit_code, type_num, COALESCE(correct_cnt, 0), COALESCE(total_cnt, 0)
+                    FROM student_type_stats
+                    WHERE student_name = ?
+                    """,
+                    (student_name,),
+                )
+        raw = c.fetchall()
+    except Exception:
+        return []
+
+    agg = {}
+    for u_raw, t_raw, c_cnt, t_cnt in raw:
+        tot_i = int(t_cnt or 0)
+        if tot_i <= 0:
+            continue
+        cor_i = int(c_cnt or 0)
+        u_c = str(u_raw or "").strip().upper()
+        t_n = str(t_raw or "-").strip() or "-"
+        key = (u_c, t_n)
+        if key not in agg:
+            agg[key] = [0, 0]
+        agg[key][0] += cor_i
+        agg[key][1] += tot_i
+
+    out = []
+    for (u_c, t_n), (cor_s, tot_s) in agg.items():
+        if tot_s <= 0:
+            continue
+        pct = round((cor_s / tot_s) * 100.0, 1)
+        out.append({
+            "unit_code": u_c,
+            "type_num": t_n,
+            "pct": pct,
+            "pct_disp": f"{pct:.1f}%",
+            "ratio_disp": f"{cor_s}/{tot_s}",
+            "status_disp": _calc_type_accuracy_status(pct),
+        })
+
     out.sort(key=lambda r: (r["unit_code"], r["type_num"]))
     return out
+
+
+def render_unit_type_accuracy_box(student_name: str, unit_code: str, db_mode_key: str = "supabase"):
+    u_code = str(unit_code or "").strip().upper()
+    if not student_name or not u_code or u_code == "TEST":
+        return
+
+    type_rows = get_student_type_accuracy_rows(
+        student_name=student_name,
+        unit_code_filter=u_code,
+        db_mode_key=db_mode_key,
+    )
+    if not type_rows:
+        return
+
+    chips = []
+    for row in type_rows:
+        st_lbl = row["status_disp"]
+        if st_lbl == "안정":
+            bg, fg, bd = "rgba(16,185,129,0.16)", "#34D399", "#10B981"
+        elif st_lbl == "보통":
+            bg, fg, bd = "rgba(245,158,11,0.16)", "#FBBF24", "#F59E0B"
+        else:
+            bg, fg, bd = "rgba(239,68,68,0.16)", "#F87171", "#EF4444"
+
+        chips.append(
+            f"<span style='display:inline-block; background:{bg}; color:{fg}; border:1px solid {bd}; "
+            f"padding:2px 8px; border-radius:999px; font-size:11.5px; font-weight:700; margin:2px 4px 2px 0;'>"
+            f"{row['type_num']} · {row['pct_disp']} ({row['ratio_disp']} · {st_lbl})"
+            f"</span>"
+        )
+
+    st.markdown(
+        f"<div style='background-color:var(--secondary-background-color); border:1px solid rgba(148,163,184,0.25); "
+        f"padding:8px 10px; border-radius:8px; margin:6px 0 8px 0;'>"
+        f"<div style='font-size:11.5px; color:#9CA3AF; margin-bottom:4px;'>📊 <b>{u_code}</b> 단원 유형별 정답률</div>"
+        f"<div>{''.join(chips)}</div>"
+        f"</div>",
+        unsafe_allow_html=True,
+    )
+
 
 def _clear_wrong_caches():
     for fn in (
@@ -3728,6 +3862,11 @@ if not st.session_state["teacher_authenticated"]:
                                     f"</div>",
                                     unsafe_allow_html=True
                                 )
+                                render_unit_type_accuracy_box(
+                                    s_name,
+                                    prob.get("unit_code", ""),
+                                    db_mode_key=st.session_state.get("student_db_mode", "supabase"),
+                                )
 
                                 img_exp_key = f"toggle_img_{sess_id}_{prob['item_id']}"
                                 if img_exp_key not in st.session_state:
@@ -4247,6 +4386,11 @@ if not st.session_state["teacher_authenticated"]:
                                 p_key = f"form_{selected_session_id}_{prob['item_id']}"
                                 
                                 st.markdown(f"#### **{idx + 1}번 문제** (`{prob['full_code']}`)")
+                                render_unit_type_accuracy_box(
+                                    selected_student,
+                                    prob.get("unit_code", ""),
+                                    db_mode_key=st.session_state.get("student_db_mode", "supabase"),
+                                )
                                 if prob["img_bytes"]:
                                     st.image(prob["img_bytes"], width=480)
                                 else:
