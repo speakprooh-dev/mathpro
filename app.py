@@ -4590,13 +4590,63 @@ if not st.session_state["teacher_authenticated"]:
                                 q(c_test, "UPDATE online_test_sessions SET is_completed = 1 WHERE id = ?", (selected_session_id,))
                                 conn_test.commit()
 
+                                def enrich_problem_types_from_db(prob_items: list, db_path: str = "problems.db") -> list:
+                                    if not prob_items:
+                                        return prob_items
+                                
+                                    unit_codes = sorted({
+                                        str(p.get("unit_code") or "").strip().upper()
+                                        for p in prob_items
+                                        if str(p.get("unit_code") or "").strip()
+                                    })
+                                    type_by_unit_prob = {}
+                                    type_by_file = {}
+                                
+                                    if unit_codes:
+                                        placeholders = ",".join("?" for _ in unit_codes)
+                                        with sqlite3.connect(db_path) as conn:
+                                            cur = conn.cursor()
+                                            cur.execute(
+                                                f"""
+                                                SELECT unit_code, prob_num, type_num, file_name
+                                                FROM problems
+                                                WHERE UPPER(TRIM(unit_code)) IN ({placeholders})
+                                                """,
+                                                unit_codes,
+                                            )
+                                            for uc, pn, tn, fn in cur.fetchall():
+                                                tn_clean = str(tn or "").strip()
+                                                if not tn_clean:
+                                                    continue
+                                                u_clean = str(uc or "").strip().upper()
+                                                p_clean = str(pn or "").strip()
+                                                if u_clean and p_clean:
+                                                    type_by_unit_prob[(u_clean, p_clean)] = tn_clean
+                                                    type_by_unit_prob[(u_clean, p_clean.lstrip("0"))] = tn_clean
+                                                if fn:
+                                                    type_by_file[str(fn).strip()] = tn_clean
+                                
+                                    for p in prob_items:
+                                        if p.get("type_num"):
+                                            continue
+                                        uc = str(p.get("unit_code") or "").strip().upper()
+                                        pn = str(p.get("prob_num") or "").strip()
+                                        fn = str(p.get("file_name") or p.get("filename") or "").strip()
+                                        matched = (
+                                            type_by_unit_prob.get((uc, pn))
+                                            or type_by_unit_prob.get((uc, pn.lstrip("0")))
+                                            or type_by_file.get(fn)
+                                        )
+                                        if matched:
+                                            p["type_num"] = matched
+                                    return prob_items
+                                
+                                
+                                # --- 제출 분기 부분 ---
+                                problem_list = enrich_problem_types_from_db(problem_list)
                                 lookup_map = build_type_lookup_map(problem_list)
+                                
                                 if was_completed == 0:
-                                    st.write("DEBUG was_completed:", was_completed)
-                                    st.write("DEBUG problem_list len:", len(problem_list or []), "all_results len:", len(all_results or []))
-                                    st.write("DEBUG lookup_map len:", len(lookup_map or {}))
-                                    st.write("DEBUG sample problem_list[0]:", problem_list[0] if problem_list else None)
-                                    st.stop()
                                     apply_test_results_to_type_stats(
                                         student_name=selected_student,
                                         results=all_results,
