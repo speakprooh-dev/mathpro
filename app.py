@@ -3724,14 +3724,37 @@ if not st.session_state["teacher_authenticated"]:
                     st.session_state["active_form_session_id"] = selected_session_id
                     
                     try:
-                        q(c_test, "SELECT id, problem_order, unit_code, prob_num, answer, img_base64, solution_img_path, COALESCE(wrong_noted, 0) FROM online_test_items WHERE session_id = ? ORDER BY problem_order ASC", (selected_session_id,))
+                        q(
+                            c_test,
+                            """
+                            SELECT id, problem_order, unit_code, prob_num, answer,
+                                   img_base64, solution_img_path, COALESCE(wrong_noted, 0),
+                                   COALESCE(type_num, '')
+                            FROM online_test_items
+                            WHERE session_id = ?
+                            ORDER BY problem_order ASC
+                            """,
+                            (selected_session_id,),
+                        )
                         raw_items = c_test.fetchall()
                     except Exception:
-                        q(c_test, "SELECT id, problem_order, unit_code, prob_num, answer, img_base64, solution_img_path FROM online_test_items WHERE session_id = ? ORDER BY problem_order ASC", (selected_session_id,))
-                        raw_items = [(*r, 0) for r in c_test.fetchall()]
+                        try:
+                            q(
+                                c_test,
+                                "SELECT id, problem_order, unit_code, prob_num, answer, img_base64, solution_img_path, COALESCE(wrong_noted, 0) FROM online_test_items WHERE session_id = ? ORDER BY problem_order ASC",
+                                (selected_session_id,),
+                            )
+                            raw_items = [(*r, "") for r in c_test.fetchall()]
+                        except Exception:
+                            q(
+                                c_test,
+                                "SELECT id, problem_order, unit_code, prob_num, answer, img_base64, solution_img_path FROM online_test_items WHERE session_id = ? ORDER BY problem_order ASC",
+                                (selected_session_id,),
+                            )
+                            raw_items = [(*r, 0, "") for r in c_test.fetchall()]
         
                     problem_list = []
-                    for item_id, p_order, u_code, p_num, ans, img_b64, sol_path, w_noted in raw_items:
+                    for item_id, p_order, u_code, p_num, ans, img_b64, sol_path, w_noted, t_num_db in raw_items:
                         full_code = f"{u_code}{str(p_num).zfill(3)}".upper() if u_code else f"PROB_{p_order:02d}"
                         
                         decoded_img = None
