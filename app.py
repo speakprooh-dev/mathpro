@@ -587,6 +587,7 @@ def _clear_test_caches():
         get_cached_test_submission_summaries,
         get_cached_submission_detail,
         get_student_unit_accuracy_summary,
+        get_student_type_accuracy_rows,
     ):
         _safe_clear_cache(fn)
 
@@ -847,102 +848,6 @@ def get_student_unit_accuracy_summary(student_name: str, days_limit: int = 30, d
     result.sort(key=lambda x: x["_rate_num"])
     return [{k: v for k, v in row.items() if k != "_rate_num"} for row in result]
 
-def _calc_type_accuracy_status(pct: float) -> str:
-    if pct < 60.0:
-        return "보완 필요"
-    if pct < 80.0:
-        return "보통"
-    return "안정"
-
-
-@st.cache_data(ttl=120, show_spinner=False)
-def get_student_type_accuracy_rows(student_name: str, unit_code_filter: str = "", db_mode_key: str = "supabase"):
-    """
-    student_type_stats 테이블에서 학생(및 선택적 단원코드)별 유형 정답률을 집계합니다.
-    반환: [{"unit_code": ..., "type_num": ..., "pct": ..., "pct_disp": ..., "ratio_disp": ..., "status_disp": ...}, ...]
-    """
-    if not student_name:
-        return []
-    conn, db_type = get_db_connection()
-    c = conn.cursor()
-    u_filter = str(unit_code_filter or "").strip().upper()
-
-    try:
-        if u_filter:
-            if db_type == "postgres":
-                c.execute(
-                    """
-                    SELECT unit_code, type_num, COALESCE(correct_cnt, 0), COALESCE(total_cnt, 0)
-                    FROM student_type_stats
-                    WHERE student_name = %s AND UPPER(TRIM(unit_code)) = %s
-                    """,
-                    (student_name, u_filter),
-                )
-            else:
-                q(
-                    c,
-                    """
-                    SELECT unit_code, type_num, COALESCE(correct_cnt, 0), COALESCE(total_cnt, 0)
-                    FROM student_type_stats
-                    WHERE student_name = ? AND UPPER(TRIM(unit_code)) = ?
-                    """,
-                    (student_name, u_filter),
-                )
-        else:
-            if db_type == "postgres":
-                c.execute(
-                    """
-                    SELECT unit_code, type_num, COALESCE(correct_cnt, 0), COALESCE(total_cnt, 0)
-                    FROM student_type_stats
-                    WHERE student_name = %s
-                    """,
-                    (student_name,),
-                )
-            else:
-                q(
-                    c,
-                    """
-                    SELECT unit_code, type_num, COALESCE(correct_cnt, 0), COALESCE(total_cnt, 0)
-                    FROM student_type_stats
-                    WHERE student_name = ?
-                    """,
-                    (student_name,),
-                )
-        raw = c.fetchall()
-    except Exception:
-        return []
-
-    agg = {}
-    for u_raw, t_raw, c_cnt, t_cnt in raw:
-        tot_i = int(t_cnt or 0)
-        if tot_i <= 0:
-            continue
-        cor_i = int(c_cnt or 0)
-        u_c = str(u_raw or "").strip().upper()
-        t_n = str(t_raw or "-").strip() or "-"
-        key = (u_c, t_n)
-        if key not in agg:
-            agg[key] = [0, 0]
-        agg[key][0] += cor_i
-        agg[key][1] += tot_i
-
-    out = []
-    for (u_c, t_n), (cor_s, tot_s) in agg.items():
-        if tot_s <= 0:
-            continue
-        pct = round((cor_s / tot_s) * 100.0, 1)
-        out.append({
-            "unit_code": u_c,
-            "type_num": t_n,
-            "pct": pct,
-            "pct_disp": f"{pct:.1f}%",
-            "ratio_disp": f"{cor_s}/{tot_s}",
-            "status_disp": _calc_type_accuracy_status(pct),
-        })
-
-    result.sort(key=lambda x: x["_rate_num"])
-    return [{k: v for k, v in row.items() if k != "_rate_num"} for row in result]
-
 
 def _calc_type_accuracy_status(pct: float) -> str:
     if pct < 60.0:
@@ -1076,6 +981,41 @@ def render_unit_type_accuracy_box(student_name: str, unit_code: str, db_mode_key
         unsafe_allow_html=True,
     )
 
+
+def _extract_type_num_from_text(raw_text: str) -> str:
+    txt = str(raw_text or "").strip()
+    if not txt:
+        return ""
+    m = re.search(r"(유형\s*\d+(?:\s*-\s*\([a-zA-Z0-9]+\))?)", txt)
+    if not m:
+        return ""
+    cleaned = re.sub(r"\s+", " ", m.group(1)).strip()
+    cleaned = re.sub(r"^유형(\d+)", r"유형 \1", cleaned)
+    cleaned = re.sub(r"\s*-\s*\(", "-(", cleaned)
+    return cleaned
+
+
+def build_type_lookup_map(prob_items: list) -> dict:
+    lookup = {}
+    for p in prob_items or []:
+        u_code = str(p.get("unit_code") or "").strip().upper()
+        p_num = str(p.get("prob_num") or "").strip()
+        f_code = str(p.get("full_code") or "").strip().upper()
+        t_num = (
+            _extract_type_num_from_text(p.get("type_num", ""))
+            or _extract_type_num_from_text(p.get("filename", ""))
+            or _extract_type_num_from_text(p.get("answer", ""))
+        )
+        if not t_num:
+            continue
+        if u_code and p_num:
+            lookup[(u_code, p_num)] = t_num
+            lookup[(u_code, p_num.lstrip("0"))] = t_num
+        if f_code:
+            lookup[f_code] = t_num
+    return lookup
+
+
 def upsert_student_type_stat(student_name: str, unit_code: str, type_num: str, add_correct: int, add_total: int):
     s_name = str(student_name or "").strip()
     u_code = str(unit_code or "").strip().upper()
@@ -1144,10 +1084,6 @@ def upsert_student_type_stat(student_name: str, unit_code: str, type_num: str, a
 
 
 def apply_test_results_to_type_stats(student_name: str, results: list, type_lookup_map: dict = None):
-    """
-    results: [{"unit_code": ..., "prob_num": ..., "full_code": ..., "is_correct": 0/1}, ...]
-    type_lookup_map: 선택적 {(unit_code, prob_num): type_num} 또는 {full_code: type_num}
-    """
     lookup = type_lookup_map or {}
     grouped = {}
 
@@ -4627,13 +4563,15 @@ if not st.session_state["teacher_authenticated"]:
                                           "INSERT INTO student_test_submissions (student_name, test_title, problem_id, student_answer, is_checked, solution_img_path, submitted_at) VALUES (?, ?, ?, ?, ?, ?, ?)",
                                           (selected_student, selected_test_title, res["full_code"], res["user_ans"], res["is_correct"], "", now_str))
         
+                                was_completed = int(current_active_info[3] or 0)
                                 q(c_test, "UPDATE online_test_sessions SET is_completed = 1 WHERE id = ?", (selected_session_id,))
                                 conn_test.commit()
-                                apply_test_results_to_type_stats(
-                                    student_name=selected_student,
-                                    results=all_results,
-                                    type_lookup_map={},  # 문항별 type_num 매핑 딕셔너리가 생기면 여기에 전달
-                                )
+                                if was_completed == 0:
+                                    apply_test_results_to_type_stats(
+                                        student_name=selected_student,
+                                        results=all_results,
+                                        type_lookup_map=build_type_lookup_map(problem_list),
+                                    )
                                 _clear_test_caches()
                                 st.success("✅ 완료 처리되었습니다!")
         
