@@ -3712,6 +3712,11 @@ if not st.session_state["teacher_authenticated"]:
                 if st.session_state.get("last_type_stats_err"):
                     st.error(st.session_state["last_type_stats_err"])
 
+                if st.session_state.get("last_type_stats_err"):
+                    st.error(st.session_state["last_type_stats_err"])
+                if st.session_state.get("debug_type_stats"):
+                    st.caption(st.session_state["debug_type_stats"])
+
                 current_active_info = next((s for s in sessions_list if s[0] == selected_session_id), sessions_list[0])
                 st.markdown(f"<div style='background-color:var(--secondary-background-color); padding:10px 14px; border-radius:8px; margin: 15px 0 15px 0; font-size:14px; font-weight:bold;'>🎯 현재 선택된 테스트: <span style='color:#0284C7;'>{current_active_info[1]}</span> ({current_active_info[2]})</div>", unsafe_allow_html=True)
                 last_selected_sess = st.session_state.get("last_active_test_session_id", None)
