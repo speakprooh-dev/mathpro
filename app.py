@@ -4592,6 +4592,9 @@ if not st.session_state["teacher_authenticated"]:
 
                                 lookup_map = build_type_lookup_map(problem_list)
                                 if was_completed == 0:
+                                st.write("DEBUG was_completed:", was_completed)
+                                st.write("DEBUG problem_list len:", len(problem_list or []), "all_results len:", len(all_results or []))
+                                st.write("DEBUG lookup_map len:", len(lookup_map or {}))
                                     apply_test_results_to_type_stats(
                                         student_name=selected_student,
                                         results=all_results,
