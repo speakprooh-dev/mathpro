@@ -1111,6 +1111,7 @@ def apply_test_results_to_type_stats(student_name: str, results: list, type_look
         if int(r.get("is_correct") or 0) == 1:
             grouped[key][0] += 1
 
+    print(f"[type_stats 디버그] student={student_name!r}, results_cnt={len(results or [])}, grouped={grouped}")
     for (u_code, t_num), (c_sum, t_sum) in grouped.items():
         upsert_student_type_stat(student_name, u_code, t_num, c_sum, t_sum)
 
