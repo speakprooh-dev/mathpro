@@ -4595,6 +4595,7 @@ if not st.session_state["teacher_authenticated"]:
                                     st.write("DEBUG was_completed:", was_completed)
                                     st.write("DEBUG problem_list len:", len(problem_list or []), "all_results len:", len(all_results or []))
                                     st.write("DEBUG lookup_map len:", len(lookup_map or {}))
+                                    st.write("DEBUG sample problem_list[0]:", problem_list[0] if problem_list else None)
                                     st.stop()
                                     apply_test_results_to_type_stats(
                                         student_name=selected_student,
