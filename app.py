@@ -3720,6 +3720,8 @@ if not st.session_state["teacher_authenticated"]:
                     st.caption(st.session_state["debug_submit_check"])
                 if st.session_state.get("debug_submit_err"):
                     st.error(st.session_state["debug_submit_err"])
+                if st.session_state.get("debug_prob_sample"):
+                    st.caption(st.session_state["debug_prob_sample"])
 
                 current_active_info = next((s for s in sessions_list if s[0] == selected_session_id), sessions_list[0])
                 st.markdown(f"<div style='background-color:var(--secondary-background-color); padding:10px 14px; border-radius:8px; margin: 15px 0 15px 0; font-size:14px; font-weight:bold;'>🎯 현재 선택된 테스트: <span style='color:#0284C7;'>{current_active_info[1]}</span> ({current_active_info[2]})</div>", unsafe_allow_html=True)
@@ -4671,7 +4673,14 @@ if not st.session_state["teacher_authenticated"]:
                                 
                                 # --- 제출 분기 부분 ---
                                 problem_list = enrich_problem_types_from_db(problem_list)
+                                sample_p = problem_list[0] if problem_list else {}
+                                st.session_state["debug_prob_sample"] = (
+                                    f"unit={sample_p.get('unit_code')!r}, prob={sample_p.get('prob_num')!r}, "
+                                    f"fn={sample_p.get('filename')!r}, ans={sample_p.get('answer')!r}, "
+                                    f"t_num={sample_p.get('type_num')!r}"
+                                )
                                 lookup_map = build_type_lookup_map(problem_list)
+                                st.session_state["debug_prob_sample"] += f", lookup_cnt={len(lookup_map)}"
                                 
                                 if was_completed == 0:
                                     apply_test_results_to_type_stats(
