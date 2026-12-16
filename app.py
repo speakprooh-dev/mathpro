@@ -3205,6 +3205,29 @@ if not st.session_state["teacher_authenticated"]:
                     else ""
                 )
 
+                def _type_sort_key(row_dict):
+                    u_label = str(row_dict.get("단원") or "")
+                    t_label = str(row_dict.get("유형") or "")
+
+                    # 단원 코드 숫자 우선 정렬 (예: 103·복소수 -> 103, 1021·나머지정리 -> 1021)
+                    u_prefix = u_label.split("·", 1)[0].strip()
+                    m_u = re.search(r"^([A-Z]*)(\d+)", u_prefix.upper())
+                    if m_u:
+                        u_key = (0, int(m_u.group(2)), m_u.group(1), u_label)
+                    else:
+                        u_key = (1, 999999, u_prefix, u_label)
+
+                    # 유형 번호 정렬 (예: 유형 01 -> 1, 유형 06-(a) -> (6, 'a'))
+                    m_t = re.search(r"(\d+)(?:\s*-\s*\(?([a-zA-Z0-9]+)\)?)?", t_label)
+                    if m_t:
+                        t_num = int(m_t.group(1))
+                        t_sub = (m_t.group(2) or "").lower()
+                        t_key = (0, t_num, t_sub, t_label)
+                    else:
+                        t_key = (1, 999999, t_label.lower(), t_label)
+
+                    return (u_key, t_key)
+
                 filtered_type_rows = [
                     {
                         "단원": format_student_unit_label(r["unit_code"]),
@@ -3212,15 +3235,14 @@ if not st.session_state["teacher_authenticated"]:
                         "정답률": r["pct_disp"],
                         "정답/총문항": r["ratio_disp"],
                         "상태": r["status_disp"],
-                        "_pct": r["pct"],
                     }
                     for r in all_type_rows
                     if not sel_unit_code_t or r["unit_code"] == sel_unit_code_t
                 ]
-                filtered_type_rows.sort(key=lambda x: (x["_pct"], x["단원"], x["유형"]))
+                filtered_type_rows.sort(key=_type_sort_key)
                 if filtered_type_rows:
                     st.dataframe(
-                        pd.DataFrame([{k: v for k, v in row.items() if k != "_pct"} for row in filtered_type_rows]),
+                        pd.DataFrame(filtered_type_rows),
                         use_container_width=True,
                         hide_index=True,
                     )
