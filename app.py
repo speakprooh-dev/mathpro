@@ -4640,15 +4640,7 @@ if not st.session_state["teacher_authenticated"]:
                                             rows_from_db = []
 
                                     for uc, pn, tn, fn in rows_from_db:
-                                                rows_from_db = cur.fetchall()
-                                        except Exception:
-                                            rows_from_db = []
-                                    else:
-                                        rows_from_db = []
-
-                                    for uc, pn, tn, fn in rows_from_db:
-                                            for uc, pn, tn, fn in cur.fetchall():
-                                                tn_clean = str(tn or "").strip()
+                                        tn_clean = str(tn or "").strip()
                                                 if not tn_clean:
                                                     continue
                                                 u_clean = str(uc or "").strip().upper()
