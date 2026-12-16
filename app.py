@@ -3766,9 +3766,17 @@ if not st.session_state["teacher_authenticated"]:
                     
                     problem_list = []
                     for item_id, p_order, u_code, p_num, ans, img_b64, sol_path, w_noted, t_num_db in raw_items:
-                        ...
+                        full_code = f"{u_code}{str(p_num).zfill(3)}".upper() if u_code else f"PROB_{p_order:02d}"
+
+                        decoded_img = None
+                        if img_b64:
+                            try:
+                                decoded_img = base64.b64decode(img_b64)
+                            except Exception:
+                                pass
+
                         clean_type_db = _extract_type_num_from_text(t_num_db) or (str(t_num_db).strip() if t_num_db else "")
-                    
+
                         problem_list.append({
                             "item_id": item_id,
                             "order": p_order,
