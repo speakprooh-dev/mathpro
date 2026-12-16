@@ -870,7 +870,6 @@ def _norm_type_key(raw_val: str) -> str:
 
 @st.cache_data(ttl=120, show_spinner=False)
 def get_student_type_accuracy_rows(student_name: str, unit_code_filter: str = "", db_mode_key: str = "supabase"):
-    ...
     if not student_name:
         return []
     conn, db_type = get_db_connection()
@@ -919,7 +918,8 @@ def get_student_type_accuracy_rows(student_name: str, unit_code_filter: str = ""
                     (student_name,),
                 )
         raw = c.fetchall()
-    except Exception:
+    except Exception as e:
+        st.exception(e)
         return []
 
     agg = {}
