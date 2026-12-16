@@ -861,8 +861,11 @@ def _norm_type_key(raw_val: str) -> str:
     s = str(raw_val or "").strip()
     if not s:
         return ""
+    compact = re.sub(r"\s+", "", s).lower()
+    if compact in ("기본유형", "기본", "default"):
+        return "기본유형"
     extracted = _extract_type_num_from_text(s) or s
-    return re.sub(r"\s+", "", extracted).lower()
+    return re.sub(r"\s+", "", str(extracted)).lower()
 
 
 @st.cache_data(ttl=120, show_spinner=False)
