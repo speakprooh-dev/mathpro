@@ -3718,6 +3718,8 @@ if not st.session_state["teacher_authenticated"]:
                     st.caption(st.session_state["debug_type_stats"])
                 if st.session_state.get("debug_submit_check"):
                     st.caption(st.session_state["debug_submit_check"])
+                if st.session_state.get("debug_submit_err"):
+                    st.error(st.session_state["debug_submit_err"])
 
                 current_active_info = next((s for s in sessions_list if s[0] == selected_session_id), sessions_list[0])
                 st.markdown(f"<div style='background-color:var(--secondary-background-color); padding:10px 14px; border-radius:8px; margin: 15px 0 15px 0; font-size:14px; font-weight:bold;'>🎯 현재 선택된 테스트: <span style='color:#0284C7;'>{current_active_info[1]}</span> ({current_active_info[2]})</div>", unsafe_allow_html=True)
@@ -4673,7 +4675,9 @@ if not st.session_state["teacher_authenticated"]:
                                     st.toast("이미 완료 처리된 테스트라 유형별 누적 통계는 추가 반영되지 않았습니다.")
         
                             except Exception as db_err:
-                                st.error(f"⚠️ 제출 데이터 저장 중 오류가 발생했습니다: {db_err}")
+                                err_txt = f"⚠️ 제출 데이터 저장 중 오류가 발생했습니다: {db_err}"
+                                st.session_state["debug_submit_err"] = err_txt
+                                print(err_txt)
         
                             st.session_state[f"submitted_{selected_session_id}"] = True
                             st.session_state[f"all_results_{selected_session_id}"] = all_results
