@@ -4621,18 +4621,26 @@ if not st.session_state["teacher_authenticated"]:
                                     type_by_unit_prob = {}
                                     type_by_file = {}
                                 
-                                    if unit_codes:
-                                        placeholders = ",".join("?" for _ in unit_codes)
-                                        with sqlite3.connect(db_path) as conn:
-                                            cur = conn.cursor()
-                                            cur.execute(
-                                                f"""
-                                                SELECT unit_code, prob_num, type_num, file_name
-                                                FROM problems
-                                                WHERE UPPER(TRIM(unit_code)) IN ({placeholders})
-                                                """,
-                                                unit_codes,
-                                            )
+                                    if unit_codes and os.path.exists(db_path):
+                                        try:
+                                            placeholders = ",".join("?" for _ in unit_codes)
+                                            with sqlite3.connect(db_path) as conn:
+                                                cur = conn.cursor()
+                                                cur.execute(
+                                                    f"""
+                                                    SELECT unit_code, prob_num, type_num, file_name
+                                                    FROM problems
+                                                    WHERE UPPER(TRIM(unit_code)) IN ({placeholders})
+                                                    """,
+                                                    unit_codes,
+                                                )
+                                                rows_from_db = cur.fetchall()
+                                        except Exception:
+                                            rows_from_db = []
+                                    else:
+                                        rows_from_db = []
+
+                                    for uc, pn, tn, fn in rows_from_db:
                                             for uc, pn, tn, fn in cur.fetchall():
                                                 tn_clean = str(tn or "").strip()
                                                 if not tn_clean:
