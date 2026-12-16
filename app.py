@@ -396,7 +396,7 @@ def get_cached_submission_detail(s_name, t_title, db_mode_key):
         if is_pg:
             c_d.execute(
                 """
-                SELECT i.problem_order, i.unit_code, i.prob_num, i.answer, i.img_base64, i.solution_img_path, s.id
+                SELECT i.problem_order, i.unit_code, i.prob_num, i.answer, i.img_base64, i.solution_img_path, s.id, COALESCE(i.type_num, '')
                 FROM online_test_items i
                 JOIN online_test_sessions s ON i.session_id = s.id
                 WHERE s.student_name = %s AND s.test_title = %s
@@ -408,7 +408,7 @@ def get_cached_submission_detail(s_name, t_title, db_mode_key):
             q(
                 c_d,
                 """
-                SELECT i.problem_order, i.unit_code, i.prob_num, i.answer, i.img_base64, i.solution_img_path, s.id
+                SELECT i.problem_order, i.unit_code, i.prob_num, i.answer, i.img_base64, i.solution_img_path, s.id, COALESCE(i.type_num, '')
                 FROM online_test_items i
                 JOIN online_test_sessions s ON i.session_id = s.id
                 WHERE s.student_name = ? AND s.test_title = ?
@@ -3709,9 +3709,6 @@ if not st.session_state["teacher_authenticated"]:
                 
                 if st.session_state.get("last_type_stats_err"):
                     st.error(st.session_state["last_type_stats_err"])
-
-                if st.session_state.get("last_type_stats_err"):
-                    st.error(st.session_state["last_type_stats_err"])
                 if st.session_state.get("debug_type_stats"):
                     st.caption(st.session_state["debug_type_stats"])
                 if st.session_state.get("debug_submit_check"):
@@ -3766,18 +3763,12 @@ if not st.session_state["teacher_authenticated"]:
                                 (selected_session_id,),
                             )
                             raw_items = [(*r, 0, "") for r in c_test.fetchall()]
-        
+                    
                     problem_list = []
                     for item_id, p_order, u_code, p_num, ans, img_b64, sol_path, w_noted, t_num_db in raw_items:
-                        full_code = f"{u_code}{str(p_num).zfill(3)}".upper() if u_code else f"PROB_{p_order:02d}"
-                        
-                        decoded_img = None
-                        if img_b64:
-                            try:
-                                decoded_img = base64.b64decode(img_b64)
-                            except Exception:
-                                pass
-        
+                        ...
+                        clean_type_db = _extract_type_num_from_text(t_num_db) or (str(t_num_db).strip() if t_num_db else "")
+                    
                         problem_list.append({
                             "item_id": item_id,
                             "order": p_order,
@@ -3787,7 +3778,8 @@ if not st.session_state["teacher_authenticated"]:
                             "answer": str(ans).strip() if ans else "",
                             "img_bytes": decoded_img,
                             "filename": str(sol_path) if sol_path else "",
-                            "wrong_noted": bool(w_noted)
+                            "wrong_noted": bool(w_noted),
+                            "type_num": clean_type_db,
                         })
                     st.session_state[cache_key_items] = problem_list
         
@@ -4533,12 +4525,15 @@ if not st.session_state["teacher_authenticated"]:
                             now_str = get_korean_now_str()
                             correct_count = 0
                             all_results = []
-        
+                        
+                            problem_list = enrich_problem_types_from_db(problem_list)
+                            st.session_state[cache_key_items] = problem_list
+                        
                             for prob in problem_list:
                                 p_key = f"form_{selected_session_id}_{prob['item_id']}"
                                 ans_str = str(prob.get("answer", "")).strip()
                                 filename_str = str(prob.get("filename", "")).strip()
-                                
+                        
                                 is_difficulty_empty = False
                                 if "난이도" in filename_str:
                                     parts_diff = filename_str.split("난이도")
@@ -4546,11 +4541,11 @@ if not st.session_state["teacher_authenticated"]:
                                         after_diff = parts_diff[1]
                                         if "@" not in after_diff and not any(c.isdigit() for c in after_diff.split(".")[0]):
                                             is_difficulty_empty = True
-
+                        
                                 is_auto_self_check = (ans_str == "-" or is_difficulty_empty)
                                 is_user_self_check = form_self_check_flags.get(p_key, False)
                                 raw_u_ans = form_answers.get(p_key, "")
-
+                        
                                 if is_auto_self_check:
                                     is_correct = 0
                                     real_ans = "-"
@@ -4563,10 +4558,10 @@ if not st.session_state["teacher_authenticated"]:
                                     u_ans = raw_u_ans
                                     real_ans = ans_str.replace("@", "").replace("번", "").strip()
                                     is_correct = 1 if (u_ans != "" and real_ans != "" and check_subjective_answer(u_ans, real_ans)) else 0
-
+                        
                                 if is_correct:
                                     correct_count += 1
-        
+                        
                                 all_results.append({
                                     "order": prob["order"],
                                     "full_code": prob["full_code"],
@@ -4575,8 +4570,9 @@ if not st.session_state["teacher_authenticated"]:
                                     "user_ans": u_ans,
                                     "real_ans": real_ans,
                                     "is_correct": is_correct,
+                                    "type_num": prob.get("type_num", ""),
                                 })
-        
+                        
                             try:
                                 is_postgres = "psycopg2" in str(type(conn_test))
                                 if is_postgres:
@@ -4588,7 +4584,7 @@ if not st.session_state["teacher_authenticated"]:
                                     q(c_test,
                                       "DELETE FROM student_test_submissions WHERE student_name = ? AND test_title = ?",
                                       (selected_student, selected_test_title))
-
+                        
                                 for res in all_results:
                                     if is_postgres:
                                         c_test.execute(
@@ -4599,85 +4595,12 @@ if not st.session_state["teacher_authenticated"]:
                                         q(c_test,
                                           "INSERT INTO student_test_submissions (student_name, test_title, problem_id, student_answer, is_checked, solution_img_path, submitted_at) VALUES (?, ?, ?, ?, ?, ?, ?)",
                                           (selected_student, selected_test_title, res["full_code"], res["user_ans"], res["is_correct"], "", now_str))
-        
+                        
                                 was_completed = int(current_active_info[3] or 0)
-                                st.session_state["debug_submit_check"] = (
-                                    f"[제출 확인] student={selected_student!r}, "
-                                    f"session_id={selected_session_id}, was_completed={was_completed}"
-                                )
-                                print(st.session_state["debug_submit_check"])
                                 q(c_test, "UPDATE online_test_sessions SET is_completed = 1 WHERE id = ?", (selected_session_id,))
                                 conn_test.commit()
-
-                                def enrich_problem_types_from_db(prob_items: list, db_path: str = "problems.db") -> list:
-                                    if not prob_items:
-                                        return prob_items
-                                
-                                    unit_codes = sorted({
-                                        str(p.get("unit_code") or "").strip().upper()
-                                        for p in prob_items
-                                        if str(p.get("unit_code") or "").strip()
-                                    })
-                                    type_by_unit_prob = {}
-                                    type_by_file = {}
-                                
-                                    rows_from_db = []
-                                    if unit_codes and os.path.exists(db_path):
-                                        try:
-                                            placeholders = ",".join("?" for _ in unit_codes)
-                                            with sqlite3.connect(db_path) as conn:
-                                                cur = conn.cursor()
-                                                cur.execute(
-                                                    f"""
-                                                    SELECT unit_code, prob_num, type_num, file_name
-                                                    FROM problems
-                                                    WHERE UPPER(TRIM(unit_code)) IN ({placeholders})
-                                                    """,
-                                                    unit_codes,
-                                                )
-                                                rows_from_db = cur.fetchall()
-                                        except Exception:
-                                            rows_from_db = []
-
-                                    for uc, pn, tn, fn in rows_from_db:
-                                        tn_clean = str(tn or "").strip()
-                                        if not tn_clean:
-                                            continue
-                                        u_clean = str(uc or "").strip().upper()
-                                        p_clean = str(pn or "").strip()
-                                        if u_clean and p_clean:
-                                            type_by_unit_prob[(u_clean, p_clean)] = tn_clean
-                                            type_by_unit_prob[(u_clean, p_clean.lstrip("0"))] = tn_clean
-                                        if fn:
-                                            type_by_file[str(fn).strip()] = tn_clean
-                                
-                                    for p in prob_items:
-                                        if p.get("type_num"):
-                                            continue
-                                        uc = str(p.get("unit_code") or "").strip().upper()
-                                        pn = str(p.get("prob_num") or "").strip()
-                                        fn = str(p.get("file_name") or p.get("filename") or "").strip()
-                                        matched = (
-                                            type_by_unit_prob.get((uc, pn))
-                                            or type_by_unit_prob.get((uc, pn.lstrip("0")))
-                                            or type_by_file.get(fn)
-                                        )
-                                        if matched:
-                                            p["type_num"] = matched
-                                    return prob_items
-                                
-                                
-                                # --- 제출 분기 부분 ---
-                                problem_list = enrich_problem_types_from_db(problem_list)
-                                sample_p = problem_list[0] if problem_list else {}
-                                st.session_state["debug_prob_sample"] = (
-                                    f"unit={sample_p.get('unit_code')!r}, prob={sample_p.get('prob_num')!r}, "
-                                    f"fn={sample_p.get('filename')!r}, ans={sample_p.get('answer')!r}, "
-                                    f"t_num={sample_p.get('type_num')!r}"
-                                )
+                        
                                 lookup_map = build_type_lookup_map(problem_list)
-                                st.session_state["debug_prob_sample"] += f", lookup_cnt={len(lookup_map)}"
-                                
                                 if was_completed == 0:
                                     apply_test_results_to_type_stats(
                                         student_name=selected_student,
@@ -4686,12 +4609,12 @@ if not st.session_state["teacher_authenticated"]:
                                     )
                                 else:
                                     st.toast("이미 완료 처리된 테스트라 유형별 누적 통계는 추가 반영되지 않았습니다.")
-        
+                        
                             except Exception as db_err:
                                 err_txt = f"⚠️ 제출 데이터 저장 중 오류가 발생했습니다: {db_err}"
-                                st.session_state["debug_submit_err"] = err_txt
+                                st.error(err_txt)
                                 print(err_txt)
-        
+                        
                             st.session_state[f"submitted_{selected_session_id}"] = True
                             st.session_state[f"all_results_{selected_session_id}"] = all_results
                             st.session_state[f"correct_count_{selected_session_id}"] = correct_count
@@ -4700,7 +4623,6 @@ if not st.session_state["teacher_authenticated"]:
                                 del st.session_state[f"force_retest_{selected_session_id}"]
                             st.balloons()
                             st.rerun()
-
 # ====================================================
 # 2. [선생님 전용 관리 모드]
 # ====================================================
