@@ -1098,11 +1098,9 @@ def apply_test_results_to_type_stats(student_name: str, results: list, type_look
             lookup.get((u_code, p_num))
             or lookup.get((u_code, p_num.lstrip("0")))
             or lookup.get(f_code)
-            or ""
+            or "기본유형"
         )
-        t_num = str(t_num or "").strip()
-        if not t_num:
-            continue
+        t_num = str(t_num or "").strip() or "기본유형"
 
         key = (u_code, t_num)
         if key not in grouped:
@@ -4623,6 +4621,7 @@ if not st.session_state["teacher_authenticated"]:
                                     type_by_unit_prob = {}
                                     type_by_file = {}
                                 
+                                    rows_from_db = []
                                     if unit_codes and os.path.exists(db_path):
                                         try:
                                             placeholders = ",".join("?" for _ in unit_codes)
@@ -4636,6 +4635,11 @@ if not st.session_state["teacher_authenticated"]:
                                                     """,
                                                     unit_codes,
                                                 )
+                                                rows_from_db = cur.fetchall()
+                                        except Exception:
+                                            rows_from_db = []
+
+                                    for uc, pn, tn, fn in rows_from_db:
                                                 rows_from_db = cur.fetchall()
                                         except Exception:
                                             rows_from_db = []
