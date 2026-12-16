@@ -3716,6 +3716,8 @@ if not st.session_state["teacher_authenticated"]:
                     st.error(st.session_state["last_type_stats_err"])
                 if st.session_state.get("debug_type_stats"):
                     st.caption(st.session_state["debug_type_stats"])
+                if st.session_state.get("debug_submit_check"):
+                    st.caption(st.session_state["debug_submit_check"])
 
                 current_active_info = next((s for s in sessions_list if s[0] == selected_session_id), sessions_list[0])
                 st.markdown(f"<div style='background-color:var(--secondary-background-color); padding:10px 14px; border-radius:8px; margin: 15px 0 15px 0; font-size:14px; font-weight:bold;'>🎯 현재 선택된 테스트: <span style='color:#0284C7;'>{current_active_info[1]}</span> ({current_active_info[2]})</div>", unsafe_allow_html=True)
@@ -4597,7 +4599,11 @@ if not st.session_state["teacher_authenticated"]:
                                           (selected_student, selected_test_title, res["full_code"], res["user_ans"], res["is_correct"], "", now_str))
         
                                 was_completed = int(current_active_info[3] or 0)
-                                print(f"[제출 확인] student={selected_student!r}, session_id={selected_session_id}, was_completed={was_completed}")
+                                st.session_state["debug_submit_check"] = (
+                                    f"[제출 확인] student={selected_student!r}, "
+                                    f"session_id={selected_session_id}, was_completed={was_completed}"
+                                )
+                                print(st.session_state["debug_submit_check"])
                                 q(c_test, "UPDATE online_test_sessions SET is_completed = 1 WHERE id = ?", (selected_session_id,))
                                 conn_test.commit()
 
