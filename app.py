@@ -963,6 +963,10 @@ def render_unit_type_accuracy_box(
     target_type_raw = _extract_type_num_from_text(type_num) or str(type_num or "").strip()
     target_key = _norm_type_key(target_type_raw)
 
+    # 문항의 해당 유형 정보가 없으면 전체 목록을 뿌리지 않고 숨김
+    if not target_key:
+        return
+
     type_rows = get_student_type_accuracy_rows(
         student_name=student_name,
         unit_code_filter=u_code,
@@ -971,44 +975,35 @@ def render_unit_type_accuracy_box(
     if not type_rows:
         return
 
-    # 해당 문항의 유형 정보가 있으면 그 유형 1개만 필터링
-    if target_key:
-        matched_rows = [r for r in type_rows if _norm_type_key(r.get("type_num", "")) == target_key]
-        if not matched_rows:
-            return
-        display_rows = matched_rows[:1]
-        header_txt = f"📊 <b>{u_code}</b> · <b>{display_rows[0]['type_num']}</b> 정답률"
+    matched_rows = [r for r in type_rows if _norm_type_key(r.get("type_num", "")) == target_key]
+    if not matched_rows:
+        return
+
+    row = matched_rows[0]
+    st_lbl = row["status_disp"]
+    if st_lbl == "안정":
+        bg, fg, bd = "rgba(16,185,129,0.16)", "#34D399", "#10B981"
+    elif st_lbl == "보통":
+        bg, fg, bd = "rgba(245,158,11,0.16)", "#FBBF24", "#F59E0B"
     else:
-        display_rows = type_rows[:1]
-        header_txt = f"📊 <b>{u_code}</b> 유형 정답률"
+        bg, fg, bd = "rgba(239,68,68,0.16)", "#F87171", "#EF4444"
 
-    chips = []
-    for row in display_rows:
-        st_lbl = row["status_disp"]
-        if st_lbl == "안정":
-            bg, fg, bd = "rgba(16,185,129,0.16)", "#34D399", "#10B981"
-        elif st_lbl == "보통":
-            bg, fg, bd = "rgba(245,158,11,0.16)", "#FBBF24", "#F59E0B"
-        else:
-            bg, fg, bd = "rgba(239,68,68,0.16)", "#F87171", "#EF4444"
-
-        chips.append(
-            f"<span style='display:inline-block; background:{bg}; color:{fg}; border:1px solid {bd}; "
-            f"padding:2px 8px; border-radius:999px; font-size:11.5px; font-weight:700;'>"
-            f"{row['type_num']} · {row['pct_disp']} ({row['ratio_disp']} · {st_lbl})"
-            f"</span>"
-        )
+    chip_html = (
+        f"<span style='display:inline-block; background:{bg}; color:{fg}; border:1px solid {bd}; "
+        f"padding:2px 8px; border-radius:999px; font-size:11.5px; font-weight:700;'>"
+        f"{row['type_num']} · {row['pct_disp']} ({row['ratio_disp']} · {st_lbl})"
+        f"</span>"
+    )
 
     st.markdown(
         f"<div style='display:flex; align-items:center; justify-content:space-between; gap:8px; flex-wrap:wrap; "
         f"background-color:var(--secondary-background-color); border:1px solid rgba(148,163,184,0.25); "
         f"padding:6px 10px; border-radius:8px; margin:6px 0 8px 0;'>"
-        f"<span style='font-size:11.5px; color:#9CA3AF;'>{header_txt}</span>"
-        f"<div>{''.join(chips)}</div>"
+        f"<span style='font-size:11.5px; color:#9CA3AF;'>📊 <b>{u_code}</b> · <b>{row['type_num']}</b> 정답률</span>"
+        f"<div>{chip_html}</div>"
         f"</div>",
         unsafe_allow_html=True,
     )
-
 
 def _extract_type_num_from_text(raw_text: str) -> str:
     txt = str(raw_text or "").strip()
