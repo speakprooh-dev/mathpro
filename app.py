@@ -1015,6 +1015,65 @@ def build_type_lookup_map(prob_items: list) -> dict:
             lookup[f_code] = t_num
     return lookup
 
+def enrich_problem_types_from_db(prob_items: list, db_path: str = "problems.db") -> list:
+    if not prob_items:
+        return prob_items
+
+    unit_codes = sorted({
+        str(p.get("unit_code") or "").strip().upper()
+        for p in prob_items
+        if str(p.get("unit_code") or "").strip()
+    })
+    type_by_unit_prob = {}
+    type_by_file = {}
+
+    rows_from_db = []
+    if unit_codes and os.path.exists(db_path):
+        try:
+            placeholders = ",".join("?" for _ in unit_codes)
+            with sqlite3.connect(db_path) as conn:
+                cur = conn.cursor()
+                cur.execute(
+                    f"""
+                    SELECT unit_code, prob_num, type_num, file_name
+                    FROM problems
+                    WHERE UPPER(TRIM(unit_code)) IN ({placeholders})
+                    """,
+                    unit_codes,
+                )
+                rows_from_db = cur.fetchall()
+        except Exception:
+            rows_from_db = []
+
+    for uc, pn, tn, fn in rows_from_db:
+        tn_clean = _extract_type_num_from_text(tn) or str(tn or "").strip()
+        if not tn_clean:
+            continue
+        u_clean = str(uc or "").strip().upper()
+        p_clean = str(pn or "").strip()
+        if u_clean and p_clean:
+            type_by_unit_prob[(u_clean, p_clean)] = tn_clean
+            type_by_unit_prob[(u_clean, p_clean.lstrip("0"))] = tn_clean
+        if fn:
+            type_by_file[str(fn).strip()] = tn_clean
+
+    for p in prob_items:
+        raw_t = str(p.get("type_num") or "").strip()
+        if raw_t:
+            p["type_num"] = _extract_type_num_from_text(raw_t) or raw_t
+            continue
+        uc = str(p.get("unit_code") or "").strip().upper()
+        pn = str(p.get("prob_num") or "").strip()
+        fn = str(p.get("file_name") or p.get("filename") or "").strip()
+        matched = (
+            type_by_unit_prob.get((uc, pn))
+            or type_by_unit_prob.get((uc, pn.lstrip("0")))
+            or type_by_file.get(fn)
+        )
+        if matched:
+            p["type_num"] = matched
+    return prob_items
+
 
 def upsert_student_type_stat(student_name: str, unit_code: str, type_num: str, add_correct: int, add_total: int):
     s_name = str(student_name or "").strip()
