@@ -4643,13 +4643,13 @@ if not st.session_state["teacher_authenticated"]:
                                         tn_clean = str(tn or "").strip()
                                         if not tn_clean:
                                             continue
-                                                u_clean = str(uc or "").strip().upper()
-                                                p_clean = str(pn or "").strip()
-                                                if u_clean and p_clean:
-                                                    type_by_unit_prob[(u_clean, p_clean)] = tn_clean
-                                                    type_by_unit_prob[(u_clean, p_clean.lstrip("0"))] = tn_clean
-                                                if fn:
-                                                    type_by_file[str(fn).strip()] = tn_clean
+                                        u_clean = str(uc or "").strip().upper()
+                                        p_clean = str(pn or "").strip()
+                                        if u_clean and p_clean:
+                                            type_by_unit_prob[(u_clean, p_clean)] = tn_clean
+                                            type_by_unit_prob[(u_clean, p_clean.lstrip("0"))] = tn_clean
+                                        if fn:
+                                            type_by_file[str(fn).strip()] = tn_clean
                                 
                                     for p in prob_items:
                                         if p.get("type_num"):
