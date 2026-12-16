@@ -3135,6 +3135,52 @@ if not st.session_state["teacher_authenticated"]:
             else:
                 st.caption("선택한 기간에 집계된 온라인 테스트 단원 기록이 없습니다.")
 
+        with st.expander("📊 단원·유형별 통합 정답률 보기 (PC + 온라인 합산)", expanded=False):
+            cur_stu_db_mode_t = st.session_state.get("student_db_mode", "supabase")
+            all_type_rows = get_student_type_accuracy_rows(
+                student_name=selected_student,
+                unit_code_filter="",
+                db_mode_key=cur_stu_db_mode_t,
+            )
+            if all_type_rows:
+                unit_options_t = ["전체 단원"] + sorted({
+                    format_student_unit_label(r["unit_code"]) for r in all_type_rows
+                })
+                sel_unit_label_t = st.selectbox(
+                    "단원 선택",
+                    options=unit_options_t,
+                    key=f"stu_type_acc_unit_{selected_student}",
+                )
+                sel_unit_code_t = (
+                    sel_unit_label_t.split("·", 1)[0].strip()
+                    if sel_unit_label_t != "전체 단원"
+                    else ""
+                )
+
+                filtered_type_rows = [
+                    {
+                        "단원": format_student_unit_label(r["unit_code"]),
+                        "유형": r["type_num"],
+                        "정답률": r["pct_disp"],
+                        "정답/총문항": r["ratio_disp"],
+                        "상태": r["status_disp"],
+                        "_pct": r["pct"],
+                    }
+                    for r in all_type_rows
+                    if not sel_unit_code_t or r["unit_code"] == sel_unit_code_t
+                ]
+                filtered_type_rows.sort(key=lambda x: (x["_pct"], x["단원"], x["유형"]))
+                if filtered_type_rows:
+                    st.dataframe(
+                        pd.DataFrame([{k: v for k, v in row.items() if k != "_pct"} for row in filtered_type_rows]),
+                        use_container_width=True,
+                        hide_index=True,
+                    )
+                else:
+                    st.caption("선택한 단원의 유형별 통계가 없습니다.")
+            else:
+                st.caption("아직 집계된 단원·유형별 통계가 없습니다. 선생님 PC에서 [최신화] 후 반영됩니다.")
+
         tab1, tab2, tab3, tab4 = st.tabs(["📘 개념 진도", "📚 날짜별 숙제", "💬 오답·질문 관리", "📝 온라인 테스트"])
 
         with tab1:
@@ -4554,10 +4600,17 @@ if not st.session_state["teacher_authenticated"]:
                                 p_key = f"form_{selected_session_id}_{prob['item_id']}"
                                 
                                 st.markdown(f"#### **{idx + 1}번 문제** (`{prob['full_code']}`)")
+                                prob_type_form = (
+                                    prob.get("type_num")
+                                    or _extract_type_num_from_text(prob.get("filename", ""))
+                                    or _extract_type_num_from_text(prob.get("answer", ""))
+                                    or ""
+                                )
                                 render_unit_type_accuracy_box(
                                     selected_student,
                                     prob.get("unit_code", ""),
                                     db_mode_key=st.session_state.get("student_db_mode", "supabase"),
+                                    type_num=prob_type_form,
                                 )
                                 if prob["img_bytes"]:
                                     st.image(prob["img_bytes"], width=480)
