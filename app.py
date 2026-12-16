@@ -917,7 +917,9 @@ def get_student_type_accuracy_rows(student_name: str, unit_code_filter: str = ""
             continue
         cor_i = int(c_cnt or 0)
         u_c = str(u_raw or "").strip().upper()
-        t_n = str(t_raw or "-").strip() or "-"
+        t_n = str(t_raw or "").strip()
+        if not t_n or t_n == "-" or _norm_type_key(t_n) == "기본유형":
+            continue
         key = (u_c, t_n)
         if key not in agg:
             agg[key] = [0, 0]
@@ -940,15 +942,6 @@ def get_student_type_accuracy_rows(student_name: str, unit_code_filter: str = ""
 
     out.sort(key=lambda r: (r["unit_code"], r["type_num"]))
     return out
-
-
-def _norm_type_key(raw_val: str) -> str:
-    s = str(raw_val or "").strip()
-    if not s:
-        return ""
-    extracted = _extract_type_num_from_text(s) or s
-    return re.sub(r"\s+", "", extracted).lower()
-
 
 def render_unit_type_accuracy_box(
     student_name: str,
