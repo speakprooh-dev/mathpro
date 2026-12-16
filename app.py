@@ -4641,8 +4641,8 @@ if not st.session_state["teacher_authenticated"]:
 
                                     for uc, pn, tn, fn in rows_from_db:
                                         tn_clean = str(tn or "").strip()
-                                                if not tn_clean:
-                                                    continue
+                                        if not tn_clean:
+                                            continue
                                                 u_clean = str(uc or "").strip().upper()
                                                 p_clean = str(pn or "").strip()
                                                 if u_clean and p_clean:
