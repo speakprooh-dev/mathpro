@@ -3135,6 +3135,54 @@ if not st.session_state["teacher_authenticated"]:
             else:
                 st.caption("선택한 기간에 집계된 온라인 테스트 단원 기록이 없습니다.")
 
+        with st.expander("📚 단원별 통합 정답률 보기 (PC + 온라인 합산)", expanded=False):
+            cur_stu_db_mode_u = st.session_state.get("student_db_mode", "supabase")
+            all_type_rows_u = get_student_type_accuracy_rows(
+                student_name=selected_student,
+                unit_code_filter="",
+                db_mode_key=cur_stu_db_mode_u,
+            )
+            if all_type_rows_u:
+                unit_agg_map = {}
+                for r in all_type_rows_u:
+                    u_code = str(r.get("unit_code") or "").strip().upper()
+                    if not u_code:
+                        continue
+                    try:
+                        c_part, t_part = str(r.get("ratio_disp", "0/0")).split("/", 1)
+                        c_val, t_val = int(c_part), int(t_part)
+                    except Exception:
+                        c_val, t_val = 0, 0
+                    if u_code not in unit_agg_map:
+                        unit_agg_map[u_code] = [0, 0]
+                    unit_agg_map[u_code][0] += c_val
+                    unit_agg_map[u_code][1] += t_val
+
+                unit_summary_rows = []
+                for u_code, (c_sum, t_sum) in unit_agg_map.items():
+                    if t_sum <= 0:
+                        continue
+                    pct_u = round((c_sum / t_sum) * 100.0, 1)
+                    unit_summary_rows.append({
+                        "단원": format_student_unit_label(u_code),
+                        "단원 정답률": f"{pct_u:.1f}%",
+                        "정답/총문항": f"{c_sum}/{t_sum}",
+                        "상태": _calc_type_accuracy_status(pct_u),
+                        "_pct": pct_u,
+                    })
+
+                unit_summary_rows.sort(key=lambda x: (x["_pct"], x["단원"]))
+                if unit_summary_rows:
+                    st.dataframe(
+                        pd.DataFrame([{k: v for k, v in row.items() if k != "_pct"} for row in unit_summary_rows]),
+                        use_container_width=True,
+                        hide_index=True,
+                    )
+                else:
+                    st.caption("집계된 단원별 합산 기록이 없습니다.")
+            else:
+                st.caption("아직 집계된 단원·유형별 통계가 없습니다. 선생님 PC에서 [최신화] 후 반영됩니다.")
+
         with st.expander("📊 단원·유형별 통합 정답률 보기 (PC + 온라인 합산)", expanded=False):
             cur_stu_db_mode_t = st.session_state.get("student_db_mode", "supabase")
             all_type_rows = get_student_type_accuracy_rows(
