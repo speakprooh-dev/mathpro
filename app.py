@@ -857,8 +857,17 @@ def _calc_type_accuracy_status(pct: float) -> str:
     return "안정"
 
 
+def _norm_type_key(raw_val: str) -> str:
+    s = str(raw_val or "").strip()
+    if not s:
+        return ""
+    extracted = _extract_type_num_from_text(s) or s
+    return re.sub(r"\s+", "", extracted).lower()
+
+
 @st.cache_data(ttl=120, show_spinner=False)
 def get_student_type_accuracy_rows(student_name: str, unit_code_filter: str = "", db_mode_key: str = "supabase"):
+    ...
     if not student_name:
         return []
     conn, db_type = get_db_connection()
