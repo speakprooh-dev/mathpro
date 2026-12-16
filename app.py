@@ -942,10 +942,26 @@ def get_student_type_accuracy_rows(student_name: str, unit_code_filter: str = ""
     return out
 
 
-def render_unit_type_accuracy_box(student_name: str, unit_code: str, db_mode_key: str = "supabase"):
+def _norm_type_key(raw_val: str) -> str:
+    s = str(raw_val or "").strip()
+    if not s:
+        return ""
+    extracted = _extract_type_num_from_text(s) or s
+    return re.sub(r"\s+", "", extracted).lower()
+
+
+def render_unit_type_accuracy_box(
+    student_name: str,
+    unit_code: str,
+    db_mode_key: str = "supabase",
+    type_num: str = "",
+):
     u_code = str(unit_code or "").strip().upper()
     if not student_name or not u_code or u_code == "TEST":
         return
+
+    target_type_raw = _extract_type_num_from_text(type_num) or str(type_num or "").strip()
+    target_key = _norm_type_key(target_type_raw)
 
     type_rows = get_student_type_accuracy_rows(
         student_name=student_name,
@@ -955,8 +971,19 @@ def render_unit_type_accuracy_box(student_name: str, unit_code: str, db_mode_key
     if not type_rows:
         return
 
+    # 해당 문항의 유형 정보가 있으면 그 유형 1개만 필터링
+    if target_key:
+        matched_rows = [r for r in type_rows if _norm_type_key(r.get("type_num", "")) == target_key]
+        if not matched_rows:
+            return
+        display_rows = matched_rows[:1]
+        header_txt = f"📊 <b>{u_code}</b> · <b>{display_rows[0]['type_num']}</b> 정답률"
+    else:
+        display_rows = type_rows[:1]
+        header_txt = f"📊 <b>{u_code}</b> 유형 정답률"
+
     chips = []
-    for row in type_rows:
+    for row in display_rows:
         st_lbl = row["status_disp"]
         if st_lbl == "안정":
             bg, fg, bd = "rgba(16,185,129,0.16)", "#34D399", "#10B981"
@@ -967,15 +994,16 @@ def render_unit_type_accuracy_box(student_name: str, unit_code: str, db_mode_key
 
         chips.append(
             f"<span style='display:inline-block; background:{bg}; color:{fg}; border:1px solid {bd}; "
-            f"padding:2px 8px; border-radius:999px; font-size:11.5px; font-weight:700; margin:2px 4px 2px 0;'>"
+            f"padding:2px 8px; border-radius:999px; font-size:11.5px; font-weight:700;'>"
             f"{row['type_num']} · {row['pct_disp']} ({row['ratio_disp']} · {st_lbl})"
             f"</span>"
         )
 
     st.markdown(
-        f"<div style='background-color:var(--secondary-background-color); border:1px solid rgba(148,163,184,0.25); "
-        f"padding:8px 10px; border-radius:8px; margin:6px 0 8px 0;'>"
-        f"<div style='font-size:11.5px; color:#9CA3AF; margin-bottom:4px;'>📊 <b>{u_code}</b> 단원 유형별 정답률</div>"
+        f"<div style='display:flex; align-items:center; justify-content:space-between; gap:8px; flex-wrap:wrap; "
+        f"background-color:var(--secondary-background-color); border:1px solid rgba(148,163,184,0.25); "
+        f"padding:6px 10px; border-radius:8px; margin:6px 0 8px 0;'>"
+        f"<span style='font-size:11.5px; color:#9CA3AF;'>{header_txt}</span>"
         f"<div>{''.join(chips)}</div>"
         f"</div>",
         unsafe_allow_html=True,
@@ -3995,10 +4023,17 @@ if not st.session_state["teacher_authenticated"]:
                                     f"</div>",
                                     unsafe_allow_html=True
                                 )
+                                prob_type_val = (
+                                    prob.get("type_num")
+                                    or _extract_type_num_from_text(prob.get("filename", ""))
+                                    or _extract_type_num_from_text(prob.get("answer", ""))
+                                    or ""
+                                )
                                 render_unit_type_accuracy_box(
-                                    s_name,
+                                    selected_student,
                                     prob.get("unit_code", ""),
                                     db_mode_key=st.session_state.get("student_db_mode", "supabase"),
+                                    type_num=prob_type_val,
                                 )
 
                                 img_exp_key = f"toggle_img_{sess_id}_{prob['item_id']}"
