@@ -3978,7 +3978,14 @@ if not st.session_state["teacher_authenticated"]:
                             except Exception:
                                 pass
 
-                        clean_type_db = _extract_type_num_from_text(t_num_db) or (str(t_num_db).strip() if t_num_db else "")
+                        ans_clean_str = str(ans).strip() if ans else ""
+                        sol_clean_str = str(sol_path).strip() if sol_path else ""
+                        clean_type_db = (
+                            _extract_type_num_from_text(t_num_db)
+                            or _extract_type_num_from_text(sol_clean_str)
+                            or _extract_type_num_from_text(ans_clean_str)
+                            or (str(t_num_db).strip() if t_num_db else "")
+                        )
 
                         problem_list.append({
                             "item_id": item_id,
@@ -3986,9 +3993,9 @@ if not st.session_state["teacher_authenticated"]:
                             "full_code": full_code,
                             "unit_code": u_code or "TEST",
                             "prob_num": str(p_num).zfill(3) if p_num else str(p_order),
-                            "answer": str(ans).strip() if ans else "",
+                            "answer": ans_clean_str,
                             "img_bytes": decoded_img,
-                            "filename": str(sol_path) if sol_path else "",
+                            "filename": sol_clean_str,
                             "wrong_noted": bool(w_noted),
                             "type_num": clean_type_db,
                         })
