@@ -4756,7 +4756,6 @@ if not st.session_state["teacher_authenticated"]:
                         if submitted:
                             now_str = get_korean_now_str()
                             correct_count = 0
-                            review_count = 0
                             all_results = []
                         
                             problem_list = enrich_problem_types_from_db(problem_list)
@@ -4766,91 +4765,84 @@ if not st.session_state["teacher_authenticated"]:
                                 p_key = f"form_{selected_session_id}_{prob['item_id']}"
                                 ans_str = str(prob.get("answer", "")).strip()
                                 filename_str = str(prob.get("filename", "")).strip()
+                        
+                                is_difficulty_empty = False
+                                if "난이도" in filename_str:
+                                    parts_diff = filename_str.split("난이도")
+                                    if len(parts_diff) > 1:
+                                        after_diff = parts_diff[1]
+                                        if "@" not in after_diff and not any(c.isdigit() for c in after_diff.split(".")[0]):
+                                            is_difficulty_empty = True
+                        
+                                is_auto_self_check = (ans_str == "-" or is_difficulty_empty)
                                 is_user_self_check = form_self_check_flags.get(p_key, False)
                                 raw_u_ans = form_answers.get(p_key, "")
                         
-                                graded = grade_submission_item(
-                                    raw_user_ans=raw_u_ans,
-                                    snapshot_ans=ans_str,
-                                    filename_str=filename_str,
-                                    force_self_check=is_user_self_check,
-                                )
-                                is_correct = graded["is_correct"]
-                                needs_review = graded["needs_review"]
+                                if is_auto_self_check:
+                                    is_correct = 0
+                                    real_ans = "-"
+                                    u_ans = "셀프채점시대기"
+                                elif is_user_self_check:
+                                    is_correct = 0
+                                    real_ans = ans_str.replace("@", "").replace("번", "").strip() or "-"
+                                    u_ans = "셀프채점시대기"
+                                else:
+                                    u_ans = raw_u_ans
+                                    real_ans = ans_str.replace("@", "").replace("번", "").strip()
+                                    is_correct = 1 if (u_ans != "" and real_ans != "" and check_subjective_answer(u_ans, real_ans)) else 0
                         
                                 if is_correct:
                                     correct_count += 1
-                                if needs_review:
-                                    review_count += 1
                         
                                 all_results.append({
                                     "order": prob["order"],
                                     "full_code": prob["full_code"],
                                     "unit_code": prob["unit_code"],
                                     "prob_num": prob["prob_num"],
-                                    "user_ans": graded["display_ans"],
-                                    "norm_ans": graded["norm_answer"],
-                                    "real_ans": ans_str.replace("@", "").replace("번", "").strip() or "-",
+                                    "user_ans": u_ans,
+                                    "real_ans": real_ans,
                                     "is_correct": is_correct,
-                                    "needs_review": needs_review,
                                     "type_num": prob.get("type_num", ""),
                                 })
                         
                             try:
                                 is_postgres = "psycopg2" in str(type(conn_test))
                                 if is_postgres:
-                                    c_test.execute("ALTER TABLE student_test_submissions ADD COLUMN IF NOT EXISTS raw_answer TEXT;")
-                                    c_test.execute("ALTER TABLE student_test_submissions ADD COLUMN IF NOT EXISTS norm_answer TEXT;")
-                                    c_test.execute("ALTER TABLE student_test_submissions ADD COLUMN IF NOT EXISTS needs_review INTEGER DEFAULT 0;")
                                     c_test.execute(
                                         "DELETE FROM student_test_submissions WHERE student_name = %s AND test_title = %s",
                                         (selected_student, selected_test_title)
                                     )
-                                    for res in all_results:
-                                        c_test.execute(
-                                            """
-                                            INSERT INTO student_test_submissions
-                                                (student_name, test_title, problem_id, student_answer, raw_answer, norm_answer, needs_review, is_checked, solution_img_path, submitted_at)
-                                            VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
-                                            """,
-                                            (
-                                                selected_student, selected_test_title, res["full_code"],
-                                                res["user_ans"], res["user_ans"], res["norm_ans"], res["needs_review"],
-                                                res["is_correct"], "", now_str
-                                            )
-                                        )
                                 else:
-                                    q(c_test, "DELETE FROM student_test_submissions WHERE student_name = ? AND test_title = ?", (selected_student, selected_test_title))
-                                    for res in all_results:
-                                        q(
-                                            c_test,
-                                            """
-                                            INSERT INTO student_test_submissions
-                                                (student_name, test_title, problem_id, student_answer, is_checked, solution_img_path, submitted_at)
-                                            VALUES (?, ?, ?, ?, ?, ?, ?)
-                                            """,
-                                            (
-                                                selected_student, selected_test_title, res["full_code"],
-                                                res["user_ans"], res["is_correct"], "", now_str
-                                            )
+                                    q(c_test,
+                                      "DELETE FROM student_test_submissions WHERE student_name = ? AND test_title = ?",
+                                      (selected_student, selected_test_title))
+                        
+                                for res in all_results:
+                                    if is_postgres:
+                                        c_test.execute(
+                                            "INSERT INTO student_test_submissions (student_name, test_title, problem_id, student_answer, is_checked, solution_img_path, submitted_at) VALUES (%s, %s, %s, %s, %s, %s, %s)",
+                                            (selected_student, selected_test_title, res["full_code"], res["user_ans"], res["is_correct"], "", now_str)
                                         )
-                            
+                                    else:
+                                        q(c_test,
+                                          "INSERT INTO student_test_submissions (student_name, test_title, problem_id, student_answer, is_checked, solution_img_path, submitted_at) VALUES (?, ?, ?, ?, ?, ?, ?)",
+                                          (selected_student, selected_test_title, res["full_code"], res["user_ans"], res["is_correct"], "", now_str))
+                        
+                                was_completed = int(current_active_info[3] or 0)
                                 q(c_test, "UPDATE online_test_sessions SET is_completed = 1 WHERE id = ?", (selected_session_id,))
                                 conn_test.commit()
-                            
-                                # 재제출·최초 제출 모두 스냅샷 기준 delta로 student_type_stats 반영
-                                recompute_student_type_stats_for_test(
-                                    student_name=selected_student,
-                                    test_title=selected_test_title,
-                                    problem_list=problem_list,
-                                    results=all_results,
-                                )
-                                _clear_test_caches()
+                        
+                                lookup_map = build_type_lookup_map(problem_list)
+                                if was_completed == 0:
+                                    apply_test_results_to_type_stats(
+                                        student_name=selected_student,
+                                        results=all_results,
+                                        type_lookup_map=lookup_map,
+                                    )
+                                else:
+                                    st.toast("이미 완료 처리된 테스트라 유형별 누적 통계는 추가 반영되지 않았습니다.")
+                        
                             except Exception as db_err:
-                                try:
-                                    conn_test.rollback()
-                                except Exception:
-                                    pass
                                 err_txt = f"⚠️ 제출 데이터 저장 중 오류가 발생했습니다: {db_err}"
                                 st.error(err_txt)
                                 print(err_txt)
@@ -6065,7 +6057,7 @@ else:
                                     if int(new_chk_val) != int(is_chk or 0):
                                         if is_postgres_sub:
                                             c_sub.execute(
-                                                "UPDATE student_test_submissions SET is_checked = %s, needs_review = 0 WHERE id = %s",
+                                                "UPDATE student_test_submissions SET is_checked = %s WHERE id = %s",
                                                 (int(new_chk_val), sub_id)
                                             )
                                         else:
@@ -6075,29 +6067,6 @@ else:
                                                 (int(new_chk_val), sub_id)
                                             )
                                         conn_sub.commit()
-                                    
-                                        updated_results = [
-                                            {
-                                                "full_code": str(r[1]).strip().upper(),
-                                                "unit_code": str(item_meta_map.get(str(r[1]).strip().upper(), {}).get("unit_code") or (
-                                                    str(r[1]).strip().upper()[:-3] if len(str(r[1]).strip()) > 3 else ""
-                                                )),
-                                                "prob_num": str(item_meta_map.get(str(r[1]).strip().upper(), {}).get("prob_num") or (
-                                                    str(r[1]).strip().upper()[-3:] if len(str(r[1]).strip()) >= 3 else ""
-                                                )),
-                                                "is_correct": int(new_chk_val) if r[0] == sub_id else int(r[3] or 0),
-                                            }
-                                            for r in items
-                                        ]
-                                        recompute_student_type_stats_for_test(
-                                            student_name=s_name,
-                                            test_title=t_title,
-                                            problem_list=[
-                                                {"full_code": k, "unit_code": k[:-3], "prob_num": k[-3:], "type_num": v.get("type_num", "")}
-                                                for k, v in item_meta_map.items()
-                                            ],
-                                            results=updated_results,
-                                        )
                                         get_cached_submission_detail.clear()
                                         get_cached_test_submission_summaries.clear()
                                         st.rerun()
