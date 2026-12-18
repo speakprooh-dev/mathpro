@@ -416,9 +416,9 @@ def get_cached_submission_detail(s_name, t_title, db_mode_key):
                 """,
                 (s_name, t_title)
             )
-        for p_order, u_code, p_num, real_ans, img_b64, sol_path, s_id_val in c_d.fetchall():
+        for p_order, u_code, p_num, real_ans, img_b64, sol_path, s_id_val, t_num_val in c_d.fetchall():
             matched_sess_id = s_id_val
-            f_code_key = f"{u_code}{str(p_num).zfill(3)}".upper() if u_code else f"PROB_{p_order:02d}"
+            f_code_key = f"{u_code}{str(p_num).zfill(3)}".upper() if u_code else f"PROB_{p_order:02d}"    
             dec_img = None
             if img_b64:
                 try:
@@ -2668,6 +2668,53 @@ def detect_multiple_choice(ans_str, filename_str):
     is_choice_num_label = ans_clean in ["1번", "2번", "3번", "4번", "5번"]
 
     return has_at_mark or has_circle_num or is_choice_num_label
+    
+def normalize_answer_for_grading(ans_text: str) -> str:
+    s = str(ans_text or "").strip().lower()
+    if not s or s in {"-", "셀프채점시대기"}:
+        return ""
+    circle_map = {"①": "1", "②": "2", "③": "3", "④": "4", "⑤": "5"}
+    for k, v in circle_map.items():
+        s = s.replace(k, v)
+    s = re.sub(r"[−－—–]", "-", s)
+    s = s.replace("×", "*").replace("÷", "/").replace("@", "")
+    s = re.sub(r"(번|제)$", "", s)
+    s = re.sub(r"\s+", "", s)
+    return s
+
+
+def grade_submission_item(raw_user_ans: str, snapshot_ans: str, filename_str: str = "", force_self_check: bool = False) -> dict:
+    raw_u = str(raw_user_ans or "").strip()
+    snap_a = str(snapshot_ans or "").strip()
+    norm_u = normalize_answer_for_grading(raw_u)
+    norm_a = normalize_answer_for_grading(snap_a)
+
+    is_manual_key = (not norm_a) or any(k in snap_a for k in ["셀프", "서술", "풀이참조"])
+    if force_self_check or is_manual_key:
+        return {
+            "is_correct": 0,
+            "needs_review": 1,
+            "norm_answer": norm_u,
+            "display_ans": raw_u or "셀프채점시대기",
+        }
+
+    is_ok = 1 if (norm_u and check_subjective_answer(raw_u, snap_a)) else 0
+    return {
+        "is_correct": is_ok,
+        "needs_review": 0 if is_ok else 1,
+        "norm_answer": norm_u,
+        "display_ans": raw_u,
+    }
+
+
+def recompute_student_type_stats_for_test(student_name: str, test_title: str, problem_list: list, results: list):
+    lookup = build_type_lookup_map(problem_list or [])
+    filtered = [
+        r for r in (results or [])
+        if str(r.get("unit_code") or "").strip().upper() not in {"", "TEST", "GDRIVE"}
+    ]
+    if filtered:
+        apply_test_results_to_type_stats(student_name=student_name, results=filtered, type_lookup_map=lookup)
 
 def render_teacher_process_summary(prob_list, res_list, sess_id, s_name):
     quick_grade_map = st.session_state.get(f"quick_grade_map_{sess_id}", {})
@@ -4855,6 +4902,16 @@ if not st.session_state["teacher_authenticated"]:
                                 del st.session_state[f"force_retest_{selected_session_id}"]
                             st.balloons()
                             st.rerun()
+
+            st.divider()
+            with st.expander("📱 태블릿(구글 드라이브) 풀이 답안 제출 · 자동/셀프채점", expanded=not bool(sessions_list)):
+                render_gdrive_tablet_auto_grade_ui(
+                    student_name=selected_student,
+                    get_db_connection=get_db_connection,
+                    get_korean_now_str=get_korean_now_str,
+                    grade_submission_item=grade_submission_item,
+                    recompute_student_type_stats_for_test=recompute_student_type_stats_for_test,
+                )
 # ====================================================
 # 2. [선생님 전용 관리 모드]
 # ====================================================
