@@ -128,7 +128,8 @@ div.stButton > button > div > p {
 """, unsafe_allow_html=True)
 
 # URL 파라미터 확인 및 관리자 인증 상태 동기화
-qquery_params = st.query_params
+query_params = st.query_params
+url_admin = query_params.get("admin", None)
 url_student = query_params.get("student", None)
 url_source = (query_params.get("source", "") or "").strip().lower()
 url_test_title = (query_params.get("test", "") or "").strip()
