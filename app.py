@@ -4834,10 +4834,10 @@ if not st.session_state["teacher_authenticated"]:
                                                 res["user_ans"], res["is_correct"], "", now_str
                                             )
                                         )
-                        
+                            
                                 q(c_test, "UPDATE online_test_sessions SET is_completed = 1 WHERE id = ?", (selected_session_id,))
                                 conn_test.commit()
-                        
+                            
                                 # 재제출·최초 제출 모두 스냅샷 기준 delta로 student_type_stats 반영
                                 recompute_student_type_stats_for_test(
                                     student_name=selected_student,
@@ -4851,11 +4851,6 @@ if not st.session_state["teacher_authenticated"]:
                                     conn_test.rollback()
                                 except Exception:
                                     pass
-                                st.error(f"⚠️ 제출 데이터 저장 중 오류가 발생했습니다: {db_err}")
-                                else:
-                                    st.toast("이미 완료 처리된 테스트라 유형별 누적 통계는 추가 반영되지 않았습니다.")
-                        
-                            except Exception as db_err:
                                 err_txt = f"⚠️ 제출 데이터 저장 중 오류가 발생했습니다: {db_err}"
                                 st.error(err_txt)
                                 print(err_txt)
