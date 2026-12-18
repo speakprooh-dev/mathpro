@@ -5171,13 +5171,15 @@ if not st.session_state["teacher_authenticated"]:
                             st.rerun()
 
             st.divider()
-            with st.expander("📱 태블릿(구글 드라이브) 풀이 답안 제출 · 자동/셀프채점", expanded=not bool(sessions_list)):
+            with st.expander("📱 태블릿(구글 드라이브) 풀이 답안 제출 · 자동/셀프채점", expanded=(url_source == "gdrive" or not sessions_list)):
                 render_gdrive_tablet_auto_grade_ui(
                     student_name=selected_student,
                     get_db_connection=get_db_connection,
                     get_korean_now_str=get_korean_now_str,
                     grade_submission_item=grade_submission_item,
                     recompute_student_type_stats_for_test=recompute_student_type_stats_for_test,
+                    default_test_title=url_test_title.replace("_", " ") if url_test_title else "",
+                    default_num_questions=url_q_cnt,
                 )
 # ====================================================
 # 2. [선생님 전용 관리 모드]
