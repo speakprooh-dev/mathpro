@@ -128,8 +128,14 @@ div.stButton > button > div > p {
 """, unsafe_allow_html=True)
 
 # URL 파라미터 확인 및 관리자 인증 상태 동기화
-query_params = st.query_params
-url_admin = query_params.get("admin", None)
+qquery_params = st.query_params
+url_student = query_params.get("student", None)
+url_source = (query_params.get("source", "") or "").strip().lower()
+url_test_title = (query_params.get("test", "") or "").strip()
+try:
+    url_q_cnt = max(1, min(100, int(query_params.get("q", "10") or "10")))
+except Exception:
+    url_q_cnt = 10
 
 if url_admin == "true":
     st.session_state["teacher_authenticated"] = True
@@ -2830,6 +2836,266 @@ def render_clipboard_copy_button(copy_text, key_suffix="default", btn_label="�
     </div>
     """
     components.html(copy_btn_html, height=44)
+
+
+def normalize_answer_for_grading(ans_text: str) -> str:
+    s = str(ans_text or "").strip().lower()
+    if not s or s in {"-", "셀프채점시대기"}:
+        return ""
+    circle_map = {"①": "1", "②": "2", "③": "3", "④": "4", "⑤": "5"}
+    for k, v in circle_map.items():
+        s = s.replace(k, v)
+    s = re.sub(r"[−－—–]", "-", s)
+    s = s.replace("×", "*").replace("÷", "/").replace("@", "")
+    s = re.sub(r"(번|제)$", "", s)
+    s = re.sub(r"\s+", "", s)
+    return s
+
+
+def grade_submission_item(raw_user_ans: str, snapshot_ans: str, filename_str: str = "", force_self_check: bool = False) -> dict:
+    raw_u = str(raw_user_ans or "").strip()
+    snap_a = str(snapshot_ans or "").strip()
+    norm_u = normalize_answer_for_grading(raw_u)
+    norm_a = normalize_answer_for_grading(snap_a)
+
+    is_manual_key = (not norm_a) or any(k in snap_a for k in ["셀프", "서술", "풀이참조"])
+    if force_self_check or is_manual_key:
+        return {
+            "is_correct": 0,
+            "needs_review": 1,
+            "norm_answer": norm_u,
+            "display_ans": raw_u or "셀프채점시대기",
+        }
+
+    is_ok = 1 if (norm_u and check_subjective_answer(raw_u, snap_a)) else 0
+    return {
+        "is_correct": is_ok,
+        "needs_review": 0 if is_ok else 1,
+        "norm_answer": norm_u,
+        "display_ans": raw_u,
+    }
+
+
+def recompute_student_type_stats_for_test(student_name: str, test_title: str, problem_list: list, results: list):
+    lookup = build_type_lookup_map(problem_list or [])
+    filtered = [
+        r for r in (results or [])
+        if str(r.get("unit_code") or "").strip().upper() not in {"", "TEST", "GDRIVE"}
+    ]
+    if filtered:
+        apply_test_results_to_type_stats(student_name=student_name, results=filtered, type_lookup_map=lookup)
+
+
+def parse_answer_key_text(raw_key: str, num_questions: int) -> dict[int, str]:
+    key_map = {i: "" for i in range(1, num_questions + 1)}
+    if not raw_key:
+        return key_map
+    tokens = re.split(r"[\n,;]+", raw_key.strip())
+    auto_idx = 1
+    for tok in tokens:
+        part = tok.strip()
+        if not part:
+            continue
+        m = re.match(r"^(\d+)\s*[:=\-)]\s*(.+)$", part)
+        if m:
+            q_no = int(m.group(1))
+            if 1 <= q_no <= num_questions:
+                key_map[q_no] = m.group(2).strip()
+        elif auto_idx <= num_questions:
+            key_map[auto_idx] = part
+            auto_idx += 1
+    return key_map
+
+
+def render_gdrive_tablet_auto_grade_ui(
+    student_name: str,
+    get_db_connection,
+    get_korean_now_str,
+    grade_submission_item,
+    recompute_student_type_stats_for_test,
+    default_test_title: str = "",
+    default_num_questions: int = 10,
+):
+    st.subheader("태블릿 풀이 · 자동채점 + 셀프채점 제출")
+
+    drive_url = st.text_input(
+        "구글 드라이브 시험지 링크",
+        placeholder="https://drive.google.com/file/d/.../view?usp=sharing",
+        key=f"gt_drive_url_{student_name}",
+    )
+    c_meta1, c_meta2 = st.columns([2, 1])
+
+    title_init_key = f"gt_title_init_{student_name}"
+    q_init_key = f"gt_q_init_{student_name}"
+    title_input_key = f"gt_test_title_{student_name}"
+    q_input_key = f"gt_num_q_{student_name}"
+
+    if title_init_key not in st.session_state:
+        st.session_state[title_input_key] = default_test_title
+        st.session_state[title_init_key] = True
+    if q_init_key not in st.session_state:
+        st.session_state[q_input_key] = max(1, min(100, int(default_num_questions or 10)))
+        st.session_state[q_init_key] = True
+
+    with c_meta1:
+        test_title = st.text_input(
+            "테스트명",
+            placeholder="예: 수1 삼각함수 프린트 1회",
+            key=title_input_key,
+        )
+    with c_meta2:
+        num_questions = int(
+            st.number_input(
+                "문항 수",
+                min_value=1,
+                max_value=100,
+                step=1,
+                key=q_input_key,
+            )
+        )
+
+    if drive_url:
+        st.link_button("드라이브에서 시험지 열기", drive_url.strip(), use_container_width=True)
+
+    raw_answer_key = st.text_area(
+        "정답표 (선택 · 비워두면 해당 문항은 셀프채점)",
+        placeholder="예) 1:3번, 2:4, 3:x^2+1, 4:셀프",
+        height=76,
+        key=f"gt_key_{student_name}",
+    )
+    key_map = parse_answer_key_text(raw_answer_key, num_questions)
+
+    rows_input = []
+    for i in range(1, num_questions + 1):
+        col_q, col_ans, col_chk, col_ox = st.columns([0.8, 2.2, 1.1, 1.2])
+        with col_q:
+            st.markdown(f"**{i}번**")
+        with col_ans:
+            ans_val = st.text_input(
+                f"{i}번 답",
+                key=f"gt_ans_{student_name}_{test_title}_{i}",
+                label_visibility="collapsed",
+                placeholder="답 입력 (어려우면 비움)",
+            )
+        with col_chk:
+            default_self = not bool(key_map.get(i))
+            use_self = st.checkbox(
+                "셀프",
+                value=default_self,
+                key=f"gt_self_{student_name}_{test_title}_{i}",
+            )
+        with col_ox:
+            ox_choice = st.selectbox(
+                "판정",
+                options=["O (맞음)", "X (틀림)"],
+                key=f"gt_ox_{student_name}_{test_title}_{i}",
+                label_visibility="collapsed",
+                disabled=not use_self,
+            )
+        rows_input.append((i, ans_val.strip(), use_self, 1 if ox_choice.startswith("O") else 0))
+
+    if st.button("채점 및 제출하기", type="primary", key=f"gt_submit_{student_name}"):
+        if not test_title.strip():
+            st.warning("테스트명을 입력해 주세요.")
+            return
+
+        now_str = get_korean_now_str()
+        graded_rows = []
+        stat_results = []
+        correct_cnt = 0
+        review_cnt = 0
+
+        for q_no, ans_val, use_self, self_ox in rows_input:
+            snap_ans = key_map.get(q_no, "")
+            if use_self or snap_ans.lower() in {"셀프", "서술형", "주관식", ""}:
+                is_correct = self_ox
+                needs_review = 1
+                norm_ans = normalize_answer_for_grading(ans_val)
+                display_ans = ans_val or ("O" if self_ox else "X")
+            else:
+                res = grade_submission_item(
+                    raw_user_ans=ans_val,
+                    snapshot_ans=snap_ans,
+                    filename_str="",
+                    force_self_check=False,
+                )
+                is_correct = int(res["is_correct"])
+                needs_review = int(res["needs_review"])
+                norm_ans = res["norm_answer"]
+                display_ans = res["display_ans"]
+
+            if is_correct:
+                correct_cnt += 1
+            if needs_review:
+                review_cnt += 1
+
+            prob_code = f"GT{q_no:02d}"
+            graded_rows.append((prob_code, display_ans, ans_val, norm_ans, needs_review, is_correct))
+            stat_results.append({
+                "full_code": prob_code,
+                "unit_code": "GDRIVE",
+                "prob_num": f"{q_no:03d}",
+                "type_num": "태블릿자습",
+                "is_correct": is_correct,
+            })
+
+        conn, db_type = get_db_connection()
+        cur = conn.cursor()
+        try:
+            clean_title = f"[GDRIVE] {test_title.strip()}"
+            if db_type == "postgres":
+                cur.execute("ALTER TABLE student_test_submissions ADD COLUMN IF NOT EXISTS raw_answer TEXT;")
+                cur.execute("ALTER TABLE student_test_submissions ADD COLUMN IF NOT EXISTS norm_answer TEXT;")
+                cur.execute("ALTER TABLE student_test_submissions ADD COLUMN IF NOT EXISTS needs_review INTEGER DEFAULT 0;")
+                cur.execute("ALTER TABLE student_test_submissions ADD COLUMN IF NOT EXISTS source_type TEXT DEFAULT 'online';")
+                cur.execute(
+                    "DELETE FROM student_test_submissions WHERE student_name = %s AND test_title = %s",
+                    (student_name, clean_title),
+                )
+                for prob_code, disp_ans, raw_ans, norm_ans, needs_rev, is_ok in graded_rows:
+                    cur.execute(
+                        """
+                        INSERT INTO student_test_submissions
+                            (student_name, test_title, problem_id, student_answer, raw_answer, norm_answer,
+                             needs_review, source_type, is_checked, solution_img_path, submitted_at)
+                        VALUES (%s, %s, %s, %s, %s, %s, %s, 'gdrive_tablet', %s, %s, %s)
+                        """,
+                        (
+                            student_name, clean_title, prob_code,
+                            disp_ans, raw_ans, norm_ans, needs_rev, is_ok, drive_url.strip(), now_str,
+                        ),
+                    )
+            else:
+                cur.execute(
+                    "DELETE FROM student_test_submissions WHERE student_name = ? AND test_title = ?",
+                    (student_name, clean_title),
+                )
+                for prob_code, disp_ans, _raw_ans, _norm_ans, _needs_rev, is_ok in graded_rows:
+                    cur.execute(
+                        """
+                        INSERT INTO student_test_submissions
+                            (student_name, test_title, problem_id, student_answer, is_checked, solution_img_path, submitted_at)
+                        VALUES (?, ?, ?, ?, ?, ?, ?)
+                        """,
+                        (student_name, clean_title, prob_code, disp_ans, is_ok, drive_url.strip(), now_str),
+                    )
+            conn.commit()
+        except Exception as e:
+            conn.rollback()
+            st.error(f"저장 중 오류: {e}")
+            return
+        finally:
+            cur.close()
+            conn.close()
+
+        recompute_student_type_stats_for_test(
+            student_name=student_name,
+            test_title=clean_title,
+            problem_list=[],
+            results=stat_results,
+        )
+        st.success(f"제출 완료: {correct_cnt}/{num_questions} 정답 (교사 확인 대기 {review_cnt}문항)")
+
 
 # ----------------------------------------------------
 # 🖼️ 메인 화면 상단 로고 및 헤더
