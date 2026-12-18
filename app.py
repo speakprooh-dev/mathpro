@@ -6395,16 +6395,25 @@ else:
                                         key=f"teacher_chk_{sub_id}"
                                     )
                                     if int(new_chk_val) != int(is_chk or 0):
+                                        new_needs_review = 0 if int(new_chk_val) == 1 else 1
                                         if is_postgres_sub:
                                             c_sub.execute(
-                                                "UPDATE student_test_submissions SET is_checked = %s WHERE id = %s",
-                                                (int(new_chk_val), sub_id)
+                                                """
+                                                UPDATE student_test_submissions
+                                                SET is_checked = %s, needs_review = %s
+                                                WHERE id = %s
+                                                """,
+                                                (int(new_chk_val), new_needs_review, sub_id)
                                             )
                                         else:
                                             q(
                                                 c_sub,
-                                                "UPDATE student_test_submissions SET is_checked = ? WHERE id = ?",
-                                                (int(new_chk_val), sub_id)
+                                                """
+                                                UPDATE student_test_submissions
+                                                SET is_checked = ?, needs_review = ?
+                                                WHERE id = ?
+                                                """,
+                                                (int(new_chk_val), new_needs_review, sub_id)
                                             )
                                         conn_sub.commit()
                                         get_cached_submission_detail.clear()
