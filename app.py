@@ -169,8 +169,9 @@ def get_db_connection():
     if target_mode == "supabase" and SUPABASE_AVAILABLE and "supabase" in st.secrets:
         try:
             sec = st.secrets["supabase"]
-            conn_url = sec.get("url", "postgresql://postgres.qfpclacalaaxbhhheosw:MathPro2026@aws-0-ap-northeast-2.pooler.supabase.com:6543/postgres")
-            conn = get_persistent_postgres_connection(conn_url)
+            conn_url = sec.get("url")
+            if conn_url:
+                conn = get_persistent_postgres_connection(conn_url)
             if conn.closed != 0:
                 st.cache_resource.clear()
                 conn = get_persistent_postgres_connection(conn_url)
@@ -348,12 +349,27 @@ def get_visitor_stats():
     except Exception:
         return 0, 0, [], []
 
+
 @st.cache_data(ttl=120, show_spinner=False)
 def get_cached_all_sessions():
     try:
         conn, _ = get_db_connection()
         c = conn.cursor()
         q(c, "SELECT id, student_name, test_title, created_at, is_completed FROM online_test_sessions ORDER BY id DESC")
+        return c.fetchall()
+    except Exception:
+        return []
+
+@st.cache_data(ttl=120, show_spinner=False)
+def get_cached_student_sessions(student_name: str, db_mode_key: str):
+    try:
+        conn, _ = get_db_connection()
+        c = conn.cursor()
+        q(
+            c,
+            "SELECT id, test_title, created_at, is_completed FROM online_test_sessions WHERE student_name = ? ORDER BY id DESC",
+            (student_name,),
+        )
         return c.fetchall()
     except Exception:
         return []
@@ -590,6 +606,7 @@ def _clear_notice_caches():
 
 def _clear_test_caches():
     for fn in (
+        get_cached_student_sessions,
         get_cached_all_sessions,
         get_cached_test_submission_summaries,
         get_cached_submission_detail,
@@ -4148,12 +4165,8 @@ if not st.session_state["teacher_authenticated"]:
             conn_test, db_type_test = get_db_connection()
             c_test = conn_test.cursor()
         
-            sessions_list = []
-            try:
-                q(c_test, "SELECT id, test_title, created_at, is_completed FROM online_test_sessions WHERE student_name = ? ORDER BY id DESC", (selected_student,))
-                sessions_list = c_test.fetchall()
-            except Exception:
-                sessions_list = []
+            cur_stu_sess_mode = st.session_state.get("student_db_mode", "supabase")
+            sessions_list = get_cached_student_sessions(selected_student, cur_stu_sess_mode)
         
             if not sessions_list:
                 st.info("📭 현재 출제된 온라인 테스트가 없습니다. 선생님께서 PC에서 과제를 생성하면 여기에 자동으로 나타납니다!")
@@ -5145,6 +5158,7 @@ if not st.session_state["teacher_authenticated"]:
                                 was_completed = int(current_active_info[3] or 0)
                                 q(c_test, "UPDATE online_test_sessions SET is_completed = 1 WHERE id = ?", (selected_session_id,))
                                 conn_test.commit()
+                                _clear_test_caches()
                         
                                 lookup_map = build_type_lookup_map(problem_list)
                                 if was_completed == 0:
