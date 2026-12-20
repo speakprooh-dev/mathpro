@@ -4308,7 +4308,7 @@ if not st.session_state["teacher_authenticated"]:
                                     return circ[m.group(1)]
                                 return t
 
-                            def _resolve_master_answer_img(code):
+                            def build_master_answer_img_url(code):
                                 code_s = str(code or "").strip().upper()
                                 if not code_s:
                                     return None
@@ -4398,7 +4398,7 @@ if not st.session_state["teacher_authenticated"]:
                                         ),
                                         None,
                                     )
-                                    or (_resolve_master_answer_img(_code) if _need_img else None)
+                                    or (build_master_answer_img_url(_code) if _need_img else None)
                                 )
                                 _is_valid_img = bool(_img) and (
                                     not isinstance(_img, str)
@@ -4468,13 +4468,13 @@ if not st.session_state["teacher_authenticated"]:
                             else:
                                 _codes = [x.get("full_code") for x in (display_prob_list or [])[:5]]
                                 st.caption(f"[디버그] _ans_imgs=0개, 샘플코드={_codes}")
-                                _test_p = _resolve_master_answer_img("A132227")
+                                _test_p = build_master_answer_img_url("A132227")
                                 st.caption(f"[MA_TEST] A132227 -> {_test_p} | exists={pathlib.Path(_test_p).exists() if _test_p else False}")
                                 _ma_cands = [pathlib.Path(__file__).resolve().parent / "master_answer", pathlib.Path.cwd() / "master_answer", pathlib.Path("master_answer")]
                                 _ma_info = [(str(d), d.exists(), len(list(d.glob("*"))) if d.exists() else -1) for d in _ma_cands]
                                 st.caption(f"[MA_DIRS] {_ma_info}")
                                 _p227 = pathlib.Path("/mount/src/mathpro/master_answer/A132_ans_(227).png")
-                                _fn_ln = getattr(_resolve_master_answer_img, "__code__", None)
+                                _fn_ln = getattr(build_master_answer_img_url, "__code__", None)
                                 _fn_ln = _fn_ln.co_firstlineno if _fn_ln else -1
                                 st.caption(f"[MA_RAW] p227_exists={_p227.exists()} | fn_line={_fn_ln}")
                         else:
@@ -4938,7 +4938,7 @@ if not st.session_state["teacher_authenticated"]:
                                     if is_answer_only_mode:
                                         _ox_map = st.session_state.setdefault("direct_ox_map", {})
                                         _ox_key = f"{selected_session_id}_{p_key}"
-                                        _ans_img = _resolve_master_answer_img(prob.get("full_code", ""))
+                                        _ans_img = build_master_answer_img_url(prob.get("full_code", ""))
                                         if _ans_img:
                                             _u = _ans_img[0] if isinstance(_ans_img, list) else _ans_img
                                             try:
@@ -4972,7 +4972,7 @@ if not st.session_state["teacher_authenticated"]:
                                             if _ans_txt and _ans_txt != "-":
                                                 st.markdown(f"✅ **{idx + 1}번 정답:** `{_ans_txt}`")
                                             else:
-                                                _ans_img = _resolve_master_answer_img(prob.get("full_code", ""))
+                                                _ans_img = build_master_answer_img_url(prob.get("full_code", ""))
                                                 _u = _ans_img[0] if isinstance(_ans_img, list) and _ans_img else (_ans_img if isinstance(_ans_img, str) else build_master_answer_img_url(prob.get("full_code", "")))
                                                 try:
                                                     import urllib.request
