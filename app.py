@@ -4299,7 +4299,7 @@ if not st.session_state["teacher_authenticated"]:
                                 ]
                                 exts = (".png", ".jpg", ".jpeg", ".webp")
                             
-                                m = re.match(r"^([A-Z0-9]+?)(\d{2,4})$", code_s)
+                                m = re.match(r"^([A-Z0-9]+?)(\d{3})$", code_s) or re.match(r"^([A-Z0-9]+?)(\d{2,4})$", code_s)
                                 candidates = []
                                 prefixes = []
                                 num_3 = "001"
