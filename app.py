@@ -4276,15 +4276,24 @@ if not st.session_state["teacher_authenticated"]:
                                         v=(d or {}).get(k)
                                         if v is not None and str(v).strip()!="": return str(v).strip()
                                 return "-"
+                            _ans_imgs = []
                             for _idx, _prob in enumerate(display_prob_list, start=1):
                                 _code = _prob.get("full_code", "")
                                 _r = next((x for x in (res_list or []) if x.get("full_code") == _code), {})
                                 _ok = (_r.get("is_correct") == 1)
-                                _rows.append({"문항": f"{_prob.get('order', _idx)}번", "코드": _code, "결과": "O" if _ok else "X", "내 답": str(_r.get("user_ans") or "-"), "정답": _pick_ans(_r, _prob)})
+                                _ans_txt = _pick_ans(_r, _prob)
+                                _rows.append({"코드": _code, "문항": f"{_prob.get('order', _idx)}번", "정답": _ans_txt, "결과": "O" if _ok else "X", "내 답": str(_r.get("user_ans") or "-")})
+                                _img = next((d.get(k) for k in ("ans_img_bytes","answer_img_bytes","ans_image","answer_image","ans_img","solution_img","ans_url","answer_url") for d in (_r, _prob) if isinstance(d, dict) and d.get(k)), None)
+                                if _img: _ans_imgs.append((f"{_prob.get('order', _idx)}번 ({_code})", _img))
                             _c_ok = sum(1 for x in _rows if x["결과"] == "O")
                             st.success(f"채점 완료: {_c_ok} / {len(_rows)}문항")
                             if _rows:
                                 st.dataframe(_rows, use_container_width=True, hide_index=True)
+                                if _ans_imgs:
+                                    with st.expander(f"🖼️ 정답 이미지 ({len(_ans_imgs)}개)", expanded=True):
+                                        for _lbl, _im in _ans_imgs:
+                                            st.caption(_lbl)
+                                            st.image(_im, use_container_width=True)
                         else:
                             for prob in display_prob_list:
                                 if selected_wrong_notes.get(prob['item_id'], False):
