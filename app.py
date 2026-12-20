@@ -4350,10 +4350,40 @@ if not st.session_state["teacher_authenticated"]:
                                 _code = _prob.get("full_code", "")
                                 _r = next((x for x in (res_list or []) if x.get("full_code") == _code), {})
                                 _ok = (_r.get("is_correct") == 1)
+                                _user_ans_txt = str(_r.get("user_ans") or "-")
                                 _ans_txt = _to_circle_ans(_pick_ans(_r, _prob))
-                                _rows.append({"코드": _code, "문항": f"{_prob.get('order', _idx)}번", "정답": _ans_txt, "결과": "O" if _ok else "X", "내 답": str(_r.get("user_ans") or "-")})
-                                _img = next((d.get(k) for k in ("ans_img_bytes","answer_img_bytes","ans_image","answer_image","ans_img","solution_img","ans_url","answer_url") for d in (_r, _prob) if isinstance(d, dict) and d.get(k)), None) or _resolve_master_answer_img(_code)
-                                if _img and not any(x[1] == _img for x in _ans_imgs): _ans_imgs.append((f"{_prob.get('order', _idx)}번 ({_code})", _img))
+                                _rows.append({
+                                    "코드": _code,
+                                    "문항": f"{_prob.get('order', _idx)}번",
+                                    "정답": _ans_txt,
+                                    "결과": "O" if _ok else "X",
+                                    "내 답": _user_ans_txt,
+                                })
+                                _need_img = (_ans_txt == "-") or (_user_ans_txt.strip() == "셀프채점시대기")
+                                _img = (
+                                    next(
+                                        (
+                                            d.get(k)
+                                            for k in (
+                                                "ans_img_bytes", "answer_img_bytes",
+                                                "ans_image", "answer_image",
+                                                "ans_img", "solution_img",
+                                                "ans_url", "answer_url",
+                                            )
+                                            for d in (_r, _prob)
+                                            if isinstance(d, dict) and d.get(k)
+                                        ),
+                                        None,
+                                    )
+                                    or (_resolve_master_answer_img(_code) if _need_img else None)
+                                )
+                                _is_valid_img = bool(_img) and (
+                                    not isinstance(_img, str)
+                                    or _img.startswith(("http://", "https://", "data:"))
+                                    or pathlib.Path(_img).exists()
+                                )
+                                if _is_valid_img and not any(x[1] == _img for x in _ans_imgs):
+                                    _ans_imgs.append((f"{_prob.get('order', _idx)}번 ({_code})", _img))
                             _c_ok = sum(1 for x in _rows if x["결과"] == "O")
                             st.success(f"채점 완료: {_c_ok} / {len(_rows)}문항")
                             if _rows:
