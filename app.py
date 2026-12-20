@@ -4435,16 +4435,43 @@ if not st.session_state["teacher_authenticated"]:
                                         pass
                                     return None
                             
-                                _valid_ans_imgs = []                                 for _lbl, _im in _ans_imgs:                                     _bytes = None                                     if isinstance(_im, list):                                         for _u in _im:                                             _b = _fetch_img_bytes(_u)                                             if _b:                                                 _bytes = _b; break                                     elif isinstance(_im, str) and not _im.startswith(("http://", "https://", "data:")):                                         _fp = pathlib.Path(_im)                                         if _fp.is_file():                                             _bytes = _fp.read_bytes()                                     elif isinstance(_im, str):                                         _bytes = _fetch_img_bytes(_im)                                     if _bytes:                                         _valid_ans_imgs.append((_lbl, _bytes))                                 _dedup_imgs = []                                 _seen_lbls = set()                                 for _lbl, _b in _valid_ans_imgs:                                     if _lbl not in _seen_lbls:                                         _seen_lbls.add(_lbl)                                         _dedup_imgs.append((_lbl, _b))                                 if _dedup_imgs:                                     with st.expander(f"정답 이미지 ({len(_dedup_imgs)}개)", expanded=True):                                         for _lbl, _b in _dedup_imgs:                                             st.caption(_lbl)                                             st.image(_b, width=280)                                 else:
-                                _codes = [x.get("full_code") for x in (display_prob_list or [])[:5]]
-                                st.caption(f"[디버그] _ans_imgs=0개, 샘플코드={_codes}")
-                                _test_p = build_master_answer_img_url("A132227")
-                                st.caption(f"[MA_TEST] A132227 -> {_test_p} | exists={pathlib.Path(_test_p).exists() if _test_p else False}")
-                                _ma_cands = [pathlib.Path(__file__).resolve().parent / "master_answer", pathlib.Path.cwd() / "master_answer", pathlib.Path("master_answer")]
-                                _ma_info = [(str(d), d.exists(), len(list(d.glob("*"))) if d.exists() else -1) for d in _ma_cands]
-                                st.caption(f"[MA_DIRS] {_ma_info}")
-                                _p227 = pathlib.Path("/mount/src/mathpro/master_answer/A132_ans_(227).png")
-                                _fn_ln = getattr(build_master_answer_img_url, "__code__", None)
+                                _valid_ans_imgs = []
+                                for _lbl, _im in _ans_imgs:
+                                    _bytes = None
+                                    if isinstance(_im, list):
+                                        for _u in _im:
+                                            _b = _fetch_img_bytes(_u)
+                                            if _b:
+                                                _bytes = _b
+                                                break
+                                    elif isinstance(_im, str) and not _im.startswith(("http://", "https://", "data:")):
+                                        _fp = pathlib.Path(_im)
+                                        if _fp.is_file():
+                                            _bytes = _fp.read_bytes()
+                                    elif isinstance(_im, str):
+                                        _bytes = _fetch_img_bytes(_im)
+                                    if _bytes:
+                                        _valid_ans_imgs.append((_lbl, _bytes))
+                                _dedup_imgs = []
+                                _seen_lbls = set()
+                                for _lbl, _b in _valid_ans_imgs:
+                                    if _lbl not in _seen_lbls:
+                                        _seen_lbls.add(_lbl)
+                                        _dedup_imgs.append((_lbl, _b))
+                                if _dedup_imgs:
+                                    with st.expander(f"정답 이미지 ({len(_dedup_imgs)}개)", expanded=True):
+                                        for _lbl, _b in _dedup_imgs:
+                                            st.caption(_lbl)
+                                            st.image(_b, width=280)
+                                    _codes = [x.get("full_code") for x in (display_prob_list or [])[:5]]
+                                    st.caption(f"[디버그] _ans_imgs=0개, 샘플코드={_codes}")
+                                    _test_p = build_master_answer_img_url("A132227")
+                                    st.caption(f"[MA_TEST] A132227 -> {_test_p} | exists={pathlib.Path(_test_p).exists() if _test_p else False}")
+                                    _ma_cands = [pathlib.Path(__file__).resolve().parent / "master_answer", pathlib.Path.cwd() / "master_answer", pathlib.Path("master_answer")]
+                                    _ma_info = [(str(d), d.exists(), len(list(d.glob("*"))) if d.exists() else -1) for d in _ma_cands]
+                                    st.caption(f"[MA_DIRS] {_ma_info}")
+                                    _p227 = pathlib.Path("/mount/src/mathpro/master_answer/A132_ans_(227).png")
+                                    _fn_ln = getattr(build_master_answer_img_url, "__code__", None)
                                 _fn_ln = _fn_ln.co_firstlineno if _fn_ln else -1
                                 st.caption(f"[MA_RAW] p227_exists={_p227.exists()} | fn_line={_fn_ln}")
                         else:
