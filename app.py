@@ -5128,10 +5128,7 @@ if not st.session_state["teacher_authenticated"]:
                                 if r.get("is_correct") != 1
                             )
                             st.session_state[f"just_submitted_{selected_session_id}"] = True
-                            if is_answer_only_mode:
-                                st.session_state[f"retry_stage_{selected_session_id}"] = "review"
-                            elif has_self_or_subj:
-                                st.session_state[f"retry_stage_{selected_session_id}"] = "quick_check"
+                            st.session_state[f"retry_stage_{selected_session_id}"] = "review" if is_answer_only_mode else ("quick_check" if has_self_or_subj else "review")
                             st.balloons()
                             st.rerun()
 # ====================================================
