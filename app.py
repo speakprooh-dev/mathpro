@@ -4301,18 +4301,19 @@ if not st.session_state["teacher_authenticated"]:
                             
                                 m = re.match(r"^([A-Z0-9]+?)(\d{2,4})$", code_s)
                                 candidates = []
+                                prefixes = []
+                                num_3 = "001"
                                 if m:
                                     u_raw, n_val = m.group(1), int(m.group(2))
-                                    prefixes = [u_raw]  # 예: A101_ans_(007).png 우선
+                                    num_3 = f"{n_val:03d}"
+                                    prefixes = [u_raw]
                                     if u_raw.startswith("A") and len(u_raw) > 1:
-                                        prefixes.append(u_raw[1:])  # 보조: 101_ans_(007).png
-                                    for p in dict.fromkeys(prefixes):
+                                        prefixes.append(u_raw[1:])
+                                    prefixes = list(dict.fromkeys(prefixes))
+                            
+                                    for p in prefixes:
                                         for num_s in (str(n_val), f"{n_val:03d}", f"{n_val:04d}"):
-                                            for pat in (
-                                                f"{p}_ans_({num_s})",
-                                                f"{p}_ans_{num_s}",
-                                                f"{p}_{num_s}",
-                                            ):
+                                            for pat in (f"{p}_ans_({num_s})", f"{p}_ans_{num_s}", f"{p}_{num_s}"):
                                                 for ext in exts:
                                                     candidates.append((pat + ext).lower())
                             
@@ -4331,10 +4332,14 @@ if not st.session_state["teacher_authenticated"]:
                                     except Exception:
                                         pass
                             
+                                # 로컬에 없으면 GitHub raw URL 후보들을 반환 (리스트로 반환해 아래에서 순차 시도)
                                 if m:
-                                    u_raw = m.group(1)
-                                    num_3 = f"{int(m.group(2)):03d}"
-                                    return f"https://cdn.jsdelivr.net/gh/speakprooh-dev/mathpro@main/master_answer/{u_raw}_ans_({num_3}).png"
+                                    urls = []
+                                    for p in prefixes:
+                                        urls.append(
+                                            f"https://raw.githubusercontent.com/speakprooh-dev/mathpro/main/master_answer/{p}_ans_({num_3}).png"
+                                        )
+                                    return urls
                                 return None
                             def _pick_ans(r, prob):
                                 for k in ("correct_ans","correct_answer","answer","ans","correct","ans_text","정답"):
@@ -4396,17 +4401,30 @@ if not st.session_state["teacher_authenticated"]:
                                 with st.expander(f"정답 이미지 ({len(_ans_imgs)}개)", expanded=True):
                                     for _lbl, _im in _ans_imgs:
                                         st.caption(_lbl)
-                                        if isinstance(_im, str) and not _im.startswith(("http://", "https://", "data:")):
+                                        shown = False
+                                        if isinstance(_im, list):
+                                            for _u in _im:
+                                                try:
+                                                    st.image(_u, use_container_width=True)
+                                                    shown = True
+                                                    break
+                                                except Exception:
+                                                    continue
+                                            if not shown:
+                                                st.caption(f"이미지 없음: {_im[0] if _im else _lbl}")
+                                        elif isinstance(_im, str) and not _im.startswith(("http://", "https://", "data:")):
                                             p = pathlib.Path(_im)
                                             if p.is_file():
                                                 st.image(p.read_bytes(), use_container_width=True)
-                                            else:
-                                                st.caption(f"정답 이미지 파일 없음: {p.name}")
+                                                shown = True
                                         else:
                                             try:
                                                 st.image(_im, use_container_width=True)
+                                                shown = True
                                             except Exception:
-                                                st.caption("정답 이미지를 불러올 수 없습니다.")
+                                                pass
+                                        if not shown:
+                                            st.caption("정답 이미지를 불러올 수 없습니다.")
                             else:
                                 _codes = [x.get("full_code") for x in (display_prob_list or [])[:5]]
                                 st.caption(f"[디버그] _ans_imgs=0개, 샘플코드={_codes}")
