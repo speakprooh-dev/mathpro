@@ -883,6 +883,28 @@ def _norm_type_key(raw_val: str) -> str:
     extracted = _extract_type_num_from_text(s) or s
     return re.sub(r"\s+", "", str(extracted)).lower()
 
+def _type_sort_key(row_dict):
+    u_label = str(row_dict.get("단원") or "")
+    t_label = str(row_dict.get("유형") or "")
+
+    # 단원 코드 숫자 우선 정렬 (예: 103·복소수 -> 103, 1021·나머지정리 -> 1021)
+    u_prefix = u_label.split("·", 1)[0].strip()
+    m_u = re.search(r"^([A-Z]*)(\d+)", u_prefix.upper())
+    if m_u:
+        u_key = (0, int(m_u.group(2)), m_u.group(1), u_label)
+    else:
+        u_key = (1, 999999, u_prefix, u_label)
+
+    # 유형 번호 정렬 (예: 유형 01 -> 1, 유형 06-(a) -> (6, 'a'))
+    m_t = re.search(r"(\d+)(?:\s*-\s*\(?([a-zA-Z0-9]+)\)?)?", t_label)
+    if m_t:
+        t_num = int(m_t.group(1))
+        t_sub = (m_t.group(2) or "").lower()
+        t_key = (0, t_num, t_sub, t_label)
+    else:
+        t_key = (1, 999999, t_label.lower(), t_label)
+
+    return (u_key, t_key)
 
 @st.cache_data(ttl=120, show_spinner=False)
 def get_student_type_accuracy_rows(student_name: str, unit_code_filter: str = "", db_mode_key: str = "supabase"):
