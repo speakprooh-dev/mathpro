@@ -4670,7 +4670,7 @@ if not st.session_state["teacher_authenticated"]:
                             st.session_state[retry_res_key] = graded_summary
                             st.session_state[retry_stage_key] = "review"
                     
-                        if st.session_state[retry_stage_key] == "quick_check" and len(quick_check_targets) > 0:
+                        if (not locals().get("is_answer_only_mode", False)) and st.session_state[retry_stage_key] == "quick_check" and len(quick_check_targets) > 0:
                             st.markdown("""
                             <div style="background-color: var(--secondary-background-color); border: 2px solid #38BDF8; padding: 14px 16px; border-radius: 12px; margin-bottom: 14px;">
                                 <h3 style="color: #38BDF8; margin: 0 0 6px 0;">⚡ 다시풀기 전 빠른 확인 (O/X 체크)</h3>
@@ -4830,7 +4830,7 @@ if not st.session_state["teacher_authenticated"]:
                                 st.warning("다시풀기 하셨나요? 답을 입력한 뒤 재채점해 주세요!")
                     
                         else:
-                            if len(quick_check_targets) > 0:
+                            if (not locals().get("is_answer_only_mode", False)) and len(quick_check_targets) > 0:
                                 if st.button("⚡ 주관식/서술형 빠른 확인 다시 열기", use_container_width=True, key=f"btn_reopen_quick_{sess_id}"):
                                     st.session_state[retry_stage_key] = "quick_check"
                                     st.rerun()
@@ -5129,10 +5129,7 @@ if not st.session_state["teacher_authenticated"]:
                             )
                             st.session_state[f"just_submitted_{selected_session_id}"] = True
                             if (not is_answer_only_mode) and has_self_or_subj:
-                                if not locals().get("is_answer_only_mode"):
-                                    st.session_state[f"retry_stage_{selected_session_id}"] = "quick_check"
-                            if f"force_retest_{selected_session_id}" in st.session_state:
-                                del st.session_state[f"force_retest_{selected_session_id}"]
+                                st.session_state[f"retry_stage_{selected_session_id}"] = "quick_check"
                             st.balloons()
                             st.rerun()
 # ====================================================
