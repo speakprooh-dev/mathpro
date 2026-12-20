@@ -4362,6 +4362,8 @@ if not st.session_state["teacher_authenticated"]:
                             else:
                                 _codes = [x.get("full_code") for x in (display_prob_list or [])[:5]]
                                 st.caption(f"[디버그] _ans_imgs=0개, 샘플코드={_codes}")
+                                _test_p = _resolve_master_answer_img("A132227")
+                                st.caption(f"[MA_TEST] A132227 -> {_test_p} | exists={pathlib.Path(_test_p).exists() if _test_p else False}")
                         else:
                             for prob in display_prob_list:
                                 if selected_wrong_notes.get(prob['item_id'], False):
