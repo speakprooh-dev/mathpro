@@ -4085,7 +4085,8 @@ if not st.session_state["teacher_authenticated"]:
 
                         display_prob_list = wrong_items if (only_wrong_mode and wrong_items) else prob_list
 
-                        st.markdown(f"### 📝 검토 문항 ({len(display_prob_list)}개)")
+                        if not is_answer_only_mode:
+                            st.markdown(f"### 📝 검토 문항 ({len(display_prob_list)}개)")
 
                         selected_wrong_notes = {}
 
@@ -4094,173 +4095,174 @@ if not st.session_state["teacher_authenticated"]:
 
                         retry_res_map = st.session_state.get(f"retry_result_map_{sess_id}", {})
 
-                        for prob in display_prob_list:
-                            matched_res = next((r for r in res_list if r['full_code'] == prob['full_code']), None)
+                        if not is_answer_only_mode:
+                            for prob in display_prob_list:
+                                matched_res = next((r for r in res_list if r['full_code'] == prob['full_code']), None)
 
-                            ans_str = str(prob.get("answer", "")).strip()
-                            filename_str = str(prob.get("filename", "")).strip()
+                                ans_str = str(prob.get("answer", "")).strip()
+                                filename_str = str(prob.get("filename", "")).strip()
 
-                            if matched_res:
-                                u_ans_str = matched_res["user_ans"] if matched_res["user_ans"] else "미입력 (잘 모름)"
-                                r_ans = matched_res["real_ans"]
-                                is_cor = matched_res["is_correct"]
-                                ox_mark = "O" if is_cor == 1 else "X"
-                                ox_color = "#10B981" if is_cor == 1 else "#EF4444"
-                            else:
-                                u_ans_str = "미입력"
-                                r_ans = prob["answer"]
-                                is_cor = 0
-                                ox_mark = "-"
-                                ox_color = "gray"
+                                if matched_res:
+                                    u_ans_str = matched_res["user_ans"] if matched_res["user_ans"] else "미입력 (잘 모름)"
+                                    r_ans = matched_res["real_ans"]
+                                    is_cor = matched_res["is_correct"]
+                                    ox_mark = "O" if is_cor == 1 else "X"
+                                    ox_color = "#10B981" if is_cor == 1 else "#EF4444"
+                                else:
+                                    u_ans_str = "미입력"
+                                    r_ans = prob["answer"]
+                                    is_cor = 0
+                                    ox_mark = "-"
+                                    ox_color = "gray"
 
-                            v_url, _ = batch_review_links.get(prob["full_code"], ("", ""))
-                            link_btn = (
-                                f'<a href="{v_url}" target="_blank" style="background-color:#EF4444; color:white; padding:2px 8px; border-radius:4px; font-size:11px; text-decoration:none; font-weight:bold;">해설영상</a>'
-                                if v_url
-                                else '<span style="color:gray; font-size:11px;">해설 준비중</span>'
-                            )
-
-                            img_url = build_master_answer_img_url(prob["full_code"])
-
-                            if r_ans and r_ans != "-":
-                                ans_display = f"<b style='color: #10B981;'>{r_ans}</b>"
-                            else:
-                                ans_display = f"<img src='{img_url}' style='height: 35px; width: auto; background: white; padding: 2px; border-radius: 4px; vertical-align: middle; border: 1px solid #ccc;' />"
-
-                            is_multiple_choice_item = detect_multiple_choice(ans_str, filename_str)
-
-                            re_status = retry_res_map.get(prob["full_code"])
-                            retry_badge = ""
-                            if re_status == "correct":
-                                retry_badge = " <span style='background-color:rgba(16,185,129,0.18); color:#10B981; border:1px solid #10B981; padding:1px 6px; border-radius:4px; font-size:11px; font-weight:bold;'>🎯 재풀이 정답</span>"
-                            elif re_status == "wrong":
-                                retry_badge = " <span style='background-color:rgba(239,68,68,0.18); color:#EF4444; border:1px solid #EF4444; padding:1px 6px; border-radius:4px; font-size:11px; font-weight:bold;'>❌ 재풀이 오답</span>"
-
-                            with st.container(border=True):
-                                st.markdown(
-                                    f"<div style='display: flex; align-items: center; justify-content: space-between; font-size: 13px; margin-bottom: 6px; padding: 5px 8px; background-color: var(--secondary-background-color); border-radius: 6px;'>"
-                                    f"  <div>"
-                                    f"    <b>{prob['order']}번 문제</b> "
-                                    f"    <span style='color: #9CA3AF; font-size: 11px;'>(`{prob['full_code']}`)</span> "
-                                    f"    <span style='color: {ox_color}; font-weight: bold; font-size: 14px;'>({ox_mark})</span>"
-                                    f"    {retry_badge}"
-                                    f"  </div>"
-                                    f"  <div>{link_btn}</div>"
-                                    f"</div>",
-                                    unsafe_allow_html=True
-                                )
-                                prob_type_val = (
-                                    prob.get("type_num")
-                                    or _extract_type_num_from_text(prob.get("filename", ""))
-                                    or _extract_type_num_from_text(prob.get("answer", ""))
-                                    or ""
-                                )
-                                render_unit_type_accuracy_box(
-                                    selected_student,
-                                    prob.get("unit_code", ""),
-                                    db_mode_key=st.session_state.get("student_db_mode", "supabase"),
-                                    type_num=prob_type_val,
+                                v_url, _ = batch_review_links.get(prob["full_code"], ("", ""))
+                                link_btn = (
+                                    f'<a href="{v_url}" target="_blank" style="background-color:#EF4444; color:white; padding:2px 8px; border-radius:4px; font-size:11px; text-decoration:none; font-weight:bold;">해설영상</a>'
+                                    if v_url
+                                    else '<span style="color:gray; font-size:11px;">해설 준비중</span>'
                                 )
 
-                                img_exp_key = f"toggle_img_{sess_id}_{prob['item_id']}"
-                                if img_exp_key not in st.session_state:
-                                    st.session_state[img_exp_key] = False
+                                img_url = build_master_answer_img_url(prob["full_code"])
 
-                                is_img_open = st.session_state[img_exp_key]
-                                if st.button(
-                                    f"{'🖼️ 문제 사진 접기 ▲' if is_img_open else '🖼️ 문제 사진 보기 ▼'}",
-                                    key=f"btn_top_img_{img_exp_key}",
-                                    use_container_width=True
-                                ):
-                                    st.session_state[img_exp_key] = not is_img_open
-                                    st.rerun(scope="fragment")
+                                if r_ans and r_ans != "-":
+                                    ans_display = f"<b style='color: #10B981;'>{r_ans}</b>"
+                                else:
+                                    ans_display = f"<img src='{img_url}' style='height: 35px; width: auto; background: white; padding: 2px; border-radius: 4px; vertical-align: middle; border: 1px solid #ccc;' />"
 
-                                if st.session_state[img_exp_key]:
-                                    with st.container(border=True):
-                                        if prob["img_bytes"]:
-                                            st.image(prob["img_bytes"], use_container_width=True)
-                                        else:
-                                            st.info("💡 등록된 문제 이미지가 없습니다.")
+                                is_multiple_choice_item = detect_multiple_choice(ans_str, filename_str)
 
-                                ans_exp_key = f"toggle_ans_{sess_id}_{prob['item_id']}"
-                                if ans_exp_key not in st.session_state:
-                                    st.session_state[ans_exp_key] = False
+                                re_status = retry_res_map.get(prob["full_code"])
+                                retry_badge = ""
+                                if re_status == "correct":
+                                    retry_badge = " <span style='background-color:rgba(16,185,129,0.18); color:#10B981; border:1px solid #10B981; padding:1px 6px; border-radius:4px; font-size:11px; font-weight:bold;'>🎯 재풀이 정답</span>"
+                                elif re_status == "wrong":
+                                    retry_badge = " <span style='background-color:rgba(239,68,68,0.18); color:#EF4444; border:1px solid #EF4444; padding:1px 6px; border-radius:4px; font-size:11px; font-weight:bold;'>❌ 재풀이 오답</span>"
 
-                                is_ans_open = st.session_state[ans_exp_key]
-                                if st.button(
-                                    f"{'🔍 정답 및 채점 확인 접기 ▲' if is_ans_open else '🔍 정답 및 채점 확인하기 ▼'}",
-                                    key=f"btn_top_ans_{ans_exp_key}",
-                                    use_container_width=True
-                                ):
-                                    st.session_state[ans_exp_key] = not is_ans_open
-                                    st.rerun(scope="fragment")
-
-                                if st.session_state[ans_exp_key]:
-                                    with st.container(border=True):
-                                        st.markdown(
-                                            f"<div style='margin-bottom: 10px; font-size: 13px;'>"
-                                            f"📌 <b>정답 확인:</b> {ans_display} &nbsp;|&nbsp; 내 답: <b style='color: {'#10B981' if is_cor == 1 else '#EF4444'};'>{u_ans_str}</b>"
-                                            f"</div>",
-                                            unsafe_allow_html=True
-                                        )
-
-                                        if not is_multiple_choice_item and matched_res is not None:
-                                            current_self_val = 1 if is_cor == 1 else 0
-                                            self_review_choice = st.radio(
-                                                f"{prob['order']}번 셀프 채점 (오타나 형식 차이로 틀린 경우 여기서 변경하세요):",
-                                                options=["❌ 틀림 (X)", "⭕ 정답 맞춤 (O)"],
-                                                index=current_self_val,
-                                                key=f"self_review_{sess_id}_{prob['item_id']}",
-                                                horizontal=True
-                                            )
-                                            new_is_cor = 1 if "정답 맞춤" in self_review_choice else 0
-                                            if new_is_cor != is_cor:
-                                                matched_res["is_correct"] = new_is_cor
-                                                is_postgres = "psycopg2" in str(type(conn_test))
-                                                if is_postgres:
-                                                    c_test.execute(
-                                                        "UPDATE student_test_submissions SET is_checked = %s WHERE student_name = %s AND test_title = %s AND problem_id = %s",
-                                                        (new_is_cor, s_name, s_title, prob['full_code'])
-                                                    )
-                                                else:
-                                                    q(
-                                                        c_test,
-                                                        "UPDATE student_test_submissions SET is_checked = ? WHERE student_name = ? AND test_title = ? AND problem_id = ?",
-                                                        (new_is_cor, s_name, s_title, prob['full_code'])
-                                                    )
-                                                conn_test.commit()
-                                                st.rerun(scope="fragment")
-
-                                if is_cor != 1:
-                                    re_key = f"re_solve_chk_{sess_id}_{prob['full_code']}"
-                                    prev_re_val = bool(reolved_map.get(prob["full_code"], False))
-                                    re_checked = st.checkbox(
-                                        f"🔁 {prob['order']}번 노트에 다시 풀어봄 (재풀이 완료)",
-                                        value=prev_re_val,
-                                        key=re_key
+                                with st.container(border=True):
+                                    st.markdown(
+                                        f"<div style='display: flex; align-items: center; justify-content: space-between; font-size: 13px; margin-bottom: 6px; padding: 5px 8px; background-color: var(--secondary-background-color); border-radius: 6px;'>"
+                                        f"  <div>"
+                                        f"    <b>{prob['order']}번 문제</b> "
+                                        f"    <span style='color: #9CA3AF; font-size: 11px;'>(`{prob['full_code']}`)</span> "
+                                        f"    <span style='color: {ox_color}; font-weight: bold; font-size: 14px;'>({ox_mark})</span>"
+                                        f"    {retry_badge}"
+                                        f"  </div>"
+                                        f"  <div>{link_btn}</div>"
+                                        f"</div>",
+                                        unsafe_allow_html=True
                                     )
-                                    if re_checked != prev_re_val:
-                                        reolved_map[prob["full_code"]] = re_checked
+                                    prob_type_val = (
+                                        prob.get("type_num")
+                                        or _extract_type_num_from_text(prob.get("filename", ""))
+                                        or _extract_type_num_from_text(prob.get("answer", ""))
+                                        or ""
+                                    )
+                                    render_unit_type_accuracy_box(
+                                        selected_student,
+                                        prob.get("unit_code", ""),
+                                        db_mode_key=st.session_state.get("student_db_mode", "supabase"),
+                                        type_num=prob_type_val,
+                                    )
+
+                                    img_exp_key = f"toggle_img_{sess_id}_{prob['item_id']}"
+                                    if img_exp_key not in st.session_state:
+                                        st.session_state[img_exp_key] = False
+
+                                    is_img_open = st.session_state[img_exp_key]
+                                    if st.button(
+                                        f"{'🖼️ 문제 사진 접기 ▲' if is_img_open else '🖼️ 문제 사진 보기 ▼'}",
+                                        key=f"btn_top_img_{img_exp_key}",
+                                        use_container_width=True
+                                    ):
+                                        st.session_state[img_exp_key] = not is_img_open
                                         st.rerun(scope="fragment")
 
-                                is_item_saved = (
-                                    bool(prob.get("wrong_noted", False))
-                                    or st.session_state.get(f"item_saved_{sess_id}_{prob['item_id']}", False)
-                                )
+                                    if st.session_state[img_exp_key]:
+                                        with st.container(border=True):
+                                            if prob["img_bytes"]:
+                                                st.image(prob["img_bytes"], use_container_width=True)
+                                            else:
+                                                st.info("💡 등록된 문제 이미지가 없습니다.")
 
-                                if is_item_saved:
-                                    st.checkbox(
-                                        f"✅ {prob['order']}번 오답노트 등록 완료됨",
-                                        value=True,
-                                        disabled=True,
-                                        key=f"wrong_chk_disabled_{sess_id}_{prob['item_id']}"
+                                    ans_exp_key = f"toggle_ans_{sess_id}_{prob['item_id']}"
+                                    if ans_exp_key not in st.session_state:
+                                        st.session_state[ans_exp_key] = False
+
+                                    is_ans_open = st.session_state[ans_exp_key]
+                                    if st.button(
+                                        f"{'🔍 정답 및 채점 확인 접기 ▲' if is_ans_open else '🔍 정답 및 채점 확인하기 ▼'}",
+                                        key=f"btn_top_ans_{ans_exp_key}",
+                                        use_container_width=True
+                                    ):
+                                        st.session_state[ans_exp_key] = not is_ans_open
+                                        st.rerun(scope="fragment")
+
+                                    if st.session_state[ans_exp_key]:
+                                        with st.container(border=True):
+                                            st.markdown(
+                                                f"<div style='margin-bottom: 10px; font-size: 13px;'>"
+                                                f"📌 <b>정답 확인:</b> {ans_display} &nbsp;|&nbsp; 내 답: <b style='color: {'#10B981' if is_cor == 1 else '#EF4444'};'>{u_ans_str}</b>"
+                                                f"</div>",
+                                                unsafe_allow_html=True
+                                            )
+
+                                            if not is_multiple_choice_item and matched_res is not None:
+                                                current_self_val = 1 if is_cor == 1 else 0
+                                                self_review_choice = st.radio(
+                                                    f"{prob['order']}번 셀프 채점 (오타나 형식 차이로 틀린 경우 여기서 변경하세요):",
+                                                    options=["❌ 틀림 (X)", "⭕ 정답 맞춤 (O)"],
+                                                    index=current_self_val,
+                                                    key=f"self_review_{sess_id}_{prob['item_id']}",
+                                                    horizontal=True
+                                                )
+                                                new_is_cor = 1 if "정답 맞춤" in self_review_choice else 0
+                                                if new_is_cor != is_cor:
+                                                    matched_res["is_correct"] = new_is_cor
+                                                    is_postgres = "psycopg2" in str(type(conn_test))
+                                                    if is_postgres:
+                                                        c_test.execute(
+                                                            "UPDATE student_test_submissions SET is_checked = %s WHERE student_name = %s AND test_title = %s AND problem_id = %s",
+                                                            (new_is_cor, s_name, s_title, prob['full_code'])
+                                                        )
+                                                    else:
+                                                        q(
+                                                            c_test,
+                                                            "UPDATE student_test_submissions SET is_checked = ? WHERE student_name = ? AND test_title = ? AND problem_id = ?",
+                                                            (new_is_cor, s_name, s_title, prob['full_code'])
+                                                        )
+                                                    conn_test.commit()
+                                                    st.rerun(scope="fragment")
+
+                                    if is_cor != 1:
+                                        re_key = f"re_solve_chk_{sess_id}_{prob['full_code']}"
+                                        prev_re_val = bool(reolved_map.get(prob["full_code"], False))
+                                        re_checked = st.checkbox(
+                                            f"🔁 {prob['order']}번 노트에 다시 풀어봄 (재풀이 완료)",
+                                            value=prev_re_val,
+                                            key=re_key
+                                        )
+                                        if re_checked != prev_re_val:
+                                            reolved_map[prob["full_code"]] = re_checked
+                                            st.rerun(scope="fragment")
+
+                                    is_item_saved = (
+                                        bool(prob.get("wrong_noted", False))
+                                        or st.session_state.get(f"item_saved_{sess_id}_{prob['item_id']}", False)
                                     )
-                                else:
-                                    selected_wrong_notes[prob['item_id']] = st.checkbox(
-                                        f"📌 {prob['order']}번 오답노트 담기",
-                                        value=False,
-                                        key=f"wrong_chk_{sess_id}_{prob['item_id']}"
-                                    )
+
+                                    if is_item_saved:
+                                        st.checkbox(
+                                            f"✅ {prob['order']}번 오답노트 등록 완료됨",
+                                            value=True,
+                                            disabled=True,
+                                            key=f"wrong_chk_disabled_{sess_id}_{prob['item_id']}"
+                                        )
+                                    else:
+                                        selected_wrong_notes[prob['item_id']] = st.checkbox(
+                                            f"📌 {prob['order']}번 오답노트 담기",
+                                            value=False,
+                                            key=f"wrong_chk_{sess_id}_{prob['item_id']}"
+                                        )
 
                         if st.button("📥 선택한 문제들을 오답노트에 등록하기", type="primary", use_container_width=True, key=f"btn_save_wrong_{sess_id}"):
                             manual_wrong_units = {}
@@ -4268,11 +4270,17 @@ if not st.session_state["teacher_authenticated"]:
 
                         if is_answer_only_mode:
                             _rows = []
+                            def _pick_ans(r, prob):
+                                for k in ("correct_ans","correct_answer","answer","ans","correct","ans_text","정답"):
+                                    for d in (r, prob):
+                                        v=(d or {}).get(k)
+                                        if v is not None and str(v).strip()!="": return str(v).strip()
+                                return "-"
                             for _idx, _prob in enumerate(display_prob_list, start=1):
                                 _code = _prob.get("full_code", "")
                                 _r = next((x for x in (res_list or []) if x.get("full_code") == _code), {})
                                 _ok = (_r.get("is_correct") == 1)
-                                _rows.append({"문항": f"{_prob.get('order', _idx)}번", "코드": _code, "결과": "O" if _ok else "X", "내 답": str(_r.get("user_ans") or "-"), "정답": str(_r.get("correct_ans") or "-")})
+                                _rows.append({"문항": f"{_prob.get('order', _idx)}번", "코드": _code, "결과": "O" if _ok else "X", "내 답": str(_r.get("user_ans") or "-"), "정답": _pick_ans(_r, _prob)})
                             _c_ok = sum(1 for x in _rows if x["결과"] == "O")
                             st.success(f"채점 완료: {_c_ok} / {len(_rows)}문항")
                             if _rows:
