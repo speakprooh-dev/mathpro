@@ -4266,6 +4266,18 @@ if not st.session_state["teacher_authenticated"]:
                             manual_wrong_units = {}
                             current_checked_item_ids = []
 
+                        if is_answer_only_mode:
+                            _rows = []
+                            for _idx, _prob in enumerate(display_prob_list, start=1):
+                                _code = _prob.get("full_code", "")
+                                _r = next((x for x in (res_list or []) if x.get("full_code") == _code), {})
+                                _ok = (_r.get("is_correct") == 1)
+                                _rows.append({"문항": f"{_prob.get('order', _idx)}번", "코드": _code, "결과": "O" if _ok else "X", "내 답": str(_r.get("user_ans") or "-"), "정답": str(_r.get("correct_ans") or "-")})
+                            _c_ok = sum(1 for x in _rows if x["결과"] == "O")
+                            st.success(f"채점 완료: {_c_ok} / {len(_rows)}문항")
+                            if _rows:
+                                st.dataframe(_rows, use_container_width=True, hide_index=True)
+                        else:
                             for prob in display_prob_list:
                                 if selected_wrong_notes.get(prob['item_id'], False):
                                     current_checked_item_ids.append(prob['item_id'])
@@ -4525,7 +4537,7 @@ if not st.session_state["teacher_authenticated"]:
                                     st.session_state[retry_stage_key] = "review"
                                 st.rerun()
                     
-                        elif st.session_state[retry_stage_key] == "retry" and len(wrong_items_for_retry) > 0:
+                        elif (not is_answer_only_mode) and st.session_state[retry_stage_key] == "retry" and len(wrong_items_for_retry) > 0:
                             attempted_retry_cnt = sum(
                                 1 for w_prob in wrong_items_for_retry
                                 if str(retry_ans_map.get(w_prob["full_code"], "")).strip() != ""
@@ -4621,7 +4633,7 @@ if not st.session_state["teacher_authenticated"]:
                                     st.session_state[retry_stage_key] = "quick_check"
                                     st.rerun()
                     
-                            if len(wrong_items_for_retry) > 0:
+                            if (not is_answer_only_mode) and len(wrong_items_for_retry) > 0:
                                 if st.button(f"🔁 남은 오답 {len(wrong_items_for_retry)}문항 다시 풀기", type="primary", use_container_width=True, key=f"btn_reopen_retry_{sess_id}"):
                                     st.session_state[retry_stage_key] = "retry"
                                     st.rerun()
