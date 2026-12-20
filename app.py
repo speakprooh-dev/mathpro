@@ -359,12 +359,28 @@ def get_cached_student_sessions(student_name: str, db_mode_key: str):
         c = conn.cursor()
         q(
             c,
-            "SELECT id, test_title, created_at, is_completed FROM online_test_sessions WHERE student_name = ? ORDER BY id DESC",
+            """
+            SELECT id, test_title, created_at, is_completed,
+                   COALESCE(NULLIF(TRIM(test_mode), ''), 'image_test') AS test_mode
+            FROM online_test_sessions
+            WHERE student_name = ?
+            ORDER BY id DESC
+            """,
             (student_name,),
         )
         return c.fetchall()
     except Exception:
-        return []
+        try:
+            conn, _ = get_db_connection()
+            c = conn.cursor()
+            q(
+                c,
+                "SELECT id, test_title, created_at, is_completed FROM online_test_sessions WHERE student_name = ? ORDER BY id DESC",
+                (student_name,),
+            )
+            return [(*r, "image_test") for r in c.fetchall()]
+        except Exception:
+            return []
 
 @st.cache_data(ttl=120, show_spinner=False)
 def get_cached_test_submission_summaries():
@@ -3809,16 +3825,31 @@ if not st.session_state["teacher_authenticated"]:
             c_test = conn_test.cursor()
         
             cur_stu_sess_mode = st.session_state.get("student_db_mode", "supabase")
-            sessions_list = get_cached_student_sessions(selected_student, cur_stu_sess_mode)
+            raw_sessions_list = get_cached_student_sessions(selected_student, cur_stu_sess_mode)
+            target_test_mode = "answer_only" if is_answer_only_mode else "image_test"
+
+            sessions_list = []
+            for s in raw_sessions_list or []:
+                if len(s) >= 5:
+                    s_id, s_title, s_created, s_completed, s_mode = s[:5]
+                else:
+                    s_id, s_title, s_created, s_completed = s[:4]
+                    s_mode = "image_test"
+                mode_clean = str(s_mode or "image_test").strip().lower()
+                if mode_clean not in ("image_test", "answer_only"):
+                    mode_clean = "image_test"
+                if mode_clean == target_test_mode:
+                    sessions_list.append((s_id, s_title, s_created, s_completed, mode_clean))
         
             if not sessions_list:
-                st.info("📭 현재 출제된 온라인 테스트가 없습니다. 선생님께서 PC에서 과제를 생성하면 여기에 자동으로 나타납니다!")
+                mode_label = "정답만 입력형" if is_answer_only_mode else "문제 보기형"
+                st.info(f"📭 현재 출제된 {mode_label} 온라인 테스트가 없습니다.")
             else:
                 st.markdown("##### 📅 주간별 풀이할 테스트 목록 (월~일)")
                 
                 sessions_by_week = {}
                 for s in sessions_list:
-                    s_id, s_title, s_created, s_completed = s
+                    s_id, s_title, s_created, s_completed, _ = s
                     parsed_d = extract_test_date(s_title, s_created)
                     ref_date_str = str(parsed_d) if parsed_d else s_created
                     week_key = get_week_range_str(ref_date_str) if ref_date_str else "기타 주간"
@@ -3847,7 +3878,7 @@ if not st.session_state["teacher_authenticated"]:
                         st.caption(f"✅ 완료 {wk_done_cnt} · 🆕 미제출 {wk_todo_cnt}")
                         prev_date_prefix = None
                         
-                        for s_id, s_title, s_created, s_completed in week_sessions:
+                        for s_id, s_title, s_created, s_completed, _ in week_sessions:
                             status_badge = "✅" if s_completed == 1 else "🆕"
                             
                             m_yymmdd = re.search(r"\b(\d{2})(\d{2})(\d{2})\b", str(s_title or ""))
@@ -3875,10 +3906,12 @@ if not st.session_state["teacher_authenticated"]:
                                 st.session_state[f"active_sess_{selected_student}"] = s_id
                                 st.rerun()
 
-                if f"active_sess_{selected_student}" not in st.session_state and sessions_list:
-                    st.session_state[f"active_sess_{selected_student}"] = sessions_list[0][0]
+                active_sess_key = f"active_sess_{selected_student}"
+                valid_session_ids = [s[0] for s in sessions_list]
+                if st.session_state.get(active_sess_key) not in valid_session_ids:
+                    st.session_state[active_sess_key] = valid_session_ids[0]
                 
-                selected_session_id = st.session_state.get(f"active_sess_{selected_student}", sessions_list[0][0])
+                selected_session_id = st.session_state[active_sess_key]
                 
                 if st.session_state.get("last_type_stats_err"):
                     st.error(st.session_state["last_type_stats_err"])
