@@ -4273,52 +4273,51 @@ if not st.session_state["teacher_authenticated"]:
                         if is_answer_only_mode:
                             _rows = []
                             def _to_circle_ans(val):
-    t = str(val or "").strip()
-    if not t or t == "-":
-        return "-"
-    circ = {"1": "①", "2": "②", "3": "③", "4": "④", "5": "⑤"}
-    if t in circ.values():
-        return t
-    m = re.fullmatch(r"([1-5])\s*번?", t)
-    if m:
-        return circ[m.group(1)]
-    return t
+                                t = str(val or '').strip()
+                                if not t or t == '-':
+                                    return '-'
+                                circ = {'1': '①', '2': '②', '3': '③', '4': '④', '5': '⑤'}
+                                if t in circ.values():
+                                    return t
+                                m = re.fullmatch(r'([1-5])\s*번?', t)
+                                if m:
+                                    return circ[m.group(1)]
+                                return t
 
-def _resolve_master_answer_img(code):
-    code = str(code or "").strip()
-    if not code:
-        return None
-    dirs = [
-        APP_PATH.parent / "master_answer",
-        pathlib.Path.cwd() / "master_answer",
-        pathlib.Path("master_answer"),
-    ]
-    m = re.match(r"^([A-Za-z0-9]+?)(\d{2,4})$", code)
-    names = []
-    if m:
-        u, n = m.group(1), int(m.group(2))
-        for pat in (f"{u}_ans_({n})", f"{u}_ans_({n:03d})", f"{u}_ans_{n}", f"{u}_ans_{n:03d}"):
-            for ext in (".png", ".jpg", ".jpeg", ".webp"):
-                names.append(pat + ext)
-    for d in dirs:
-        if not d.exists():
-            continue
-        for nm in names:
-            cand = d / nm
-            if cand.exists():
-                return str(cand)
-        for ext in ("png", "jpg", "jpeg", "webp"):
-            hits = sorted(glob.glob(str(d / "**" / f"*{code}*.{ext}"), recursive=True))
-            if hits:
-                return hits[0]
-            if m:
-                u, n = m.group(1), int(m.group(2))
-                hits = sorted(glob.glob(str(d / "**" / f"{u}_ans_*({n})*.{ext}"), recursive=True))
-                if hits:
-                    return hits[0]
-    return None
+                            def _resolve_master_answer_img(code):
+                                code = str(code or '').strip()
+                                if not code:
+                                    return None
+                                dirs = [
+                                    pathlib.Path(__file__).resolve().parent / 'master_answer',
+                                    pathlib.Path.cwd() / 'master_answer',
+                                    pathlib.Path('master_answer'),
+                                ]
+                                m = re.match(r'^([A-Za-z0-9]+?)(\d{2,4})$', code)
+                                names = []
+                                if m:
+                                    u, n = m.group(1), int(m.group(2))
+                                    for pat in (f'{u}_ans_({n})', f'{u}_ans_({n:03d})', f'{u}_ans_{n}', f'{u}_ans_{n:03d}'):
+                                        for ext in ('.png', '.jpg', '.jpeg', '.webp'):
+                                            names.append(pat + ext)
+                                for d in dirs:
+                                    if not d.exists():
+                                        continue
+                                    for nm in names:
+                                        if (d / nm).exists():
+                                            return str(d / nm)
+                                    for ext in ('png', 'jpg', 'jpeg', 'webp'):
+                                        hits = sorted(glob.glob(str(d / '**' / f'*{code}*.{ext}'), recursive=True))
+                                        if hits:
+                                            return hits[0]
+                                        if m:
+                                            u, n = m.group(1), int(m.group(2))
+                                            hits = sorted(glob.glob(str(d / '**' / f'{u}_ans_*({n})*.{ext}'), recursive=True))
+                                            if hits:
+                                                return hits[0]
+                                return None
 
-def _pick_ans(r, prob):
+                            def _pick_ans(r, prob):
                                 for k in ("correct_ans","correct_answer","answer","ans","correct","ans_text","정답"):
                                     for d in (r, prob):
                                         v=(d or {}).get(k)
@@ -4329,13 +4328,10 @@ def _pick_ans(r, prob):
                                 _code = _prob.get("full_code", "")
                                 _r = next((x for x in (res_list or []) if x.get("full_code") == _code), {})
                                 _ok = (_r.get("is_correct") == 1)
-                                _ans_txt = _pick_ans(_r, _prob)
                                 _ans_txt = _to_circle_ans(_pick_ans(_r, _prob))
-                                _rows.append({"코드": _code, "문항": f"{_prob.get(\'order\', _idx)}번", "정답": _ans_txt, "결과": "O" if _ok else "X", "내 답": str(_r.get("user_ans") or "-")})
+                                _rows.append({"코드": _code, "문항": f"{_prob.get('order', _idx)}번", "정답": _ans_txt, "결과": "O" if _ok else "X", "내 답": str(_r.get("user_ans") or "-")})
                                 _img = next((d.get(k) for k in ("ans_img_bytes","answer_img_bytes","ans_image","answer_image","ans_img","solution_img","ans_url","answer_url") for d in (_r, _prob) if isinstance(d, dict) and d.get(k)), None) or _resolve_master_answer_img(_code)
-                                if _img and not any(x[1] == _img for x in _ans_imgs): _ans_imgs.append((f"{_prob.get(\'order\', _idx)}번 ({_code})", _img))
-                                _img = next((d.get(k) for k in ("ans_img_bytes","answer_img_bytes","ans_image","answer_image","ans_img","solution_img","ans_url","answer_url") for d in (_r, _prob) if isinstance(d, dict) and d.get(k)), None)
-                                if _img: _ans_imgs.append((f"{_prob.get('order', _idx)}번 ({_code})", _img))
+                                if _img and not any(x[1] == _img for x in _ans_imgs): _ans_imgs.append((f"{_prob.get('order', _idx)}번 ({_code})", _img))
                             _c_ok = sum(1 for x in _rows if x["결과"] == "O")
                             st.success(f"채점 완료: {_c_ok} / {len(_rows)}문항")
                             if _rows:
