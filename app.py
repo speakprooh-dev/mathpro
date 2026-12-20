@@ -4405,7 +4405,9 @@ if not st.session_state["teacher_authenticated"]:
                                     or _img.startswith(("http://", "https://", "data:"))
                                     or pathlib.Path(_img).exists()
                                 )
-                                if _is_valid_img and not any(x[1] == _img for x in _ans_imgs):
+                                _p_type = str(_prob.get("type", _prob.get("q_type", _prob.get("문제유형", ""))))
+                                _is_mc = ("객관식" in _p_type) or bool(_prob.get("choices") or _prob.get("options"))
+                                if _is_valid_img and not (locals().get("is_answer_only_mode") and _is_mc) and not any(x[1] == _img for x in _ans_imgs):
                                     _ans_imgs.append((f"{_prob.get('order', _idx)}번 ({_code})", _img))
                             _c_ok = sum(1 for x in _rows if x["결과"] == "O")
                             st.success(f"채점 완료: {_c_ok} / {len(_rows)}문항")
@@ -4629,7 +4631,7 @@ if not st.session_state["teacher_authenticated"]:
                         just_submitted_key = f"just_submitted_{sess_id}"
                     
                         if st.session_state.get(just_submitted_key, False):
-                            if len(quick_check_targets) > 0:
+                            if len(quick_check_targets) > 0 and not locals().get("is_answer_only_mode"):
                                 st.session_state[retry_stage_key] = "quick_check"
                             elif len(wrong_items_for_retry) > 0:
                                 st.session_state[retry_stage_key] = "retry"
@@ -5127,7 +5129,8 @@ if not st.session_state["teacher_authenticated"]:
                             )
                             st.session_state[f"just_submitted_{selected_session_id}"] = True
                             if (not is_answer_only_mode) and has_self_or_subj:
-                                st.session_state[f"retry_stage_{selected_session_id}"] = "quick_check"
+                                if not locals().get("is_answer_only_mode"):
+                                    st.session_state[f"retry_stage_{selected_session_id}"] = "quick_check"
                             if f"force_retest_{selected_session_id}" in st.session_state:
                                 del st.session_state[f"force_retest_{selected_session_id}"]
                             st.balloons()
