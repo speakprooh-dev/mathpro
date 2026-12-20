@@ -3098,15 +3098,58 @@ if not st.session_state["teacher_authenticated"]:
             with cols_r[0]: st.progress(safe_routine_progress)
             with cols_r[1]: st.markdown(f"<div style='text-align:right; font-weight:bold; color:#F59E0B;'>{routine_rate}%</div>", unsafe_allow_html=True)
 
-        with st.expander("📊 학습 정답률 보기 (단원·유형 통합 / 최근 테스트)", expanded=False):
+        with st.expander("📊 학습 정답률 보기 (단원별 통합 · 유형별 · 최근 테스트)", expanded=False):
             view_mode = st.radio(
                 "보기 기준",
-                ["단원·유형별 통합", "단원별 통합", "최근 테스트(기간별)"],
+                ["단원별 통합", "단원·유형별 통합", "최근 테스트(기간별)"],
                 horizontal=True,
                 key=f"stu_acc_view_mode_{selected_student}",
             )
 
-            if view_mode == "단원·유형별 통합":
+            if view_mode == "단원별 통합":
+                cur_stu_db_mode_u = st.session_state.get("student_db_mode", "supabase")
+                all_type_rows_u = get_student_type_accuracy_rows(
+                    student_name=selected_student,
+                    unit_code_filter="",
+                    db_mode_key=cur_stu_db_mode_u,
+                )
+                if all_type_rows_u:
+                    unit_agg_map = {}
+                    for r in all_type_rows_u:
+                        u_code = str(r.get("unit_code") or "").strip().upper()
+                        if not u_code:
+                            continue
+                        try:
+                            c_part, t_part = str(r.get("ratio_disp", "0/0")).split("/", 1)
+                            c_val, t_val = int(c_part), int(t_part)
+                        except Exception:
+                            c_val, t_val = 0, 0
+                        unit_agg_map.setdefault(u_code, [0, 0])
+                        unit_agg_map[u_code][0] += c_val
+                        unit_agg_map[u_code][1] += t_val
+
+                    unit_summary_rows = []
+                    for u_code, (c_sum, t_sum) in unit_agg_map.items():
+                        if t_sum <= 0:
+                            continue
+                        pct_u = round((c_sum / t_sum) * 100.0, 1)
+                        unit_summary_rows.append({
+                            "단원": format_student_unit_label(u_code),
+                            "단원 정답률": f"{pct_u:.1f}%",
+                            "정답/총문항": f"{c_sum}/{t_sum}",
+                            "상태": _calc_type_accuracy_status(pct_u),
+                            "_pct": pct_u,
+                        })
+                    unit_summary_rows.sort(key=lambda x: (x["_pct"], x["단원"]))
+                    st.dataframe(
+                        pd.DataFrame([{k: v for k, v in row.items() if k != "_pct"} for row in unit_summary_rows]),
+                        use_container_width=True,
+                        hide_index=True,
+                    )
+                else:
+                    st.caption("집계된 단원별 합산 기록이 없습니다.")
+
+            elif view_mode == "단원·유형별 통합":
                 cur_stu_db_mode_t = st.session_state.get("student_db_mode", "supabase")
                 all_type_rows = get_student_type_accuracy_rows(
                     student_name=selected_student,
@@ -3142,45 +3185,6 @@ if not st.session_state["teacher_authenticated"]:
                     st.dataframe(pd.DataFrame(filtered_type_rows), use_container_width=True, hide_index=True)
                 else:
                     st.caption("아직 집계된 단원·유형별 통계가 없습니다.")
-
-            elif view_mode == "단원별 통합":
-                cur_stu_db_mode_u = st.session_state.get("student_db_mode", "supabase")
-                all_type_rows_u = get_student_type_accuracy_rows(
-                    student_name=selected_student,
-                    unit_code_filter="",
-                    db_mode_key=cur_stu_db_mode_u,
-                )
-                if all_type_rows_u:
-                    unit_agg_map = {}
-                    for r in all_type_rows_u:
-                        u_code = str(r.get("unit_code") or "").strip().upper()
-                        if not u_code:
-                            continue
-                        c_val, t_val = map(int, str(r.get("ratio_disp", "0/0")).split("/", 1))
-                        unit_agg_map.setdefault(u_code, [0, 0])
-                        unit_agg_map[u_code][0] += c_val
-                        unit_agg_map[u_code][1] += t_val
-
-                    unit_summary_rows = []
-                    for u_code, (c_sum, t_sum) in unit_agg_map.items():
-                        if t_sum <= 0:
-                            continue
-                        pct_u = round((c_sum / t_sum) * 100.0, 1)
-                        unit_summary_rows.append({
-                            "단원": format_student_unit_label(u_code),
-                            "단원 정답률": f"{pct_u:.1f}%",
-                            "정답/총문항": f"{c_sum}/{t_sum}",
-                            "상태": _calc_type_accuracy_status(pct_u),
-                            "_pct": pct_u,
-                        })
-                    unit_summary_rows.sort(key=lambda x: (x["_pct"], x["단원"]))
-                    st.dataframe(
-                        pd.DataFrame([{k: v for k, v in row.items() if k != "_pct"} for row in unit_summary_rows]),
-                        use_container_width=True,
-                        hide_index=True,
-                    )
-                else:
-                    st.caption("집계된 단원별 합산 기록이 없습니다.")
 
             else:
                 stu_days_opt = st.selectbox(
