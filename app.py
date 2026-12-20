@@ -4288,8 +4288,7 @@ if not st.session_state["teacher_authenticated"]:
                                 return t
 
                             def _resolve_master_answer_img(code):
-                                import glob, pathlib, re
-                                import glob as _glob, pathlib as _pathlib, re as _re
+                                import pathlib, re
                                 code = str(code or '').strip()
                                 if not code:
                                     return None
@@ -4299,29 +4298,29 @@ if not st.session_state["teacher_authenticated"]:
                                     pathlib.Path('master_answer'),
                                 ]
                                 m = re.match(r'^([A-Za-z0-9]+?)(\d{2,4})$', code)
-                                names = []
+                                exts = ('.png', '.jpg', '.jpeg', '.webp')
+                                targets = set()
                                 if m:
-                                    u, n = m.group(1), int(m.group(2))
-                                    for pat in (f'{u}_ans_({n})', f'{u}_ans_({n:03d})', f'{u}_ans_{n}', f'{u}_ans_{n:03d}'):
-                                        for ext in ('.png', '.jpg', '.jpeg', '.webp'):
-                                            names.append(pat + ext)
+                                    u, n = m.group(1).lower(), int(m.group(2))
+                                    for num_s in (str(n), f'{n:03d}', f'{n:04d}'):
+                                        for pat in (f'{u}_ans_({num_s})', f'{u}_ans_{num_s}', f'{u}_{num_s}'):
+                                            for ext in exts:
+                                                targets.add(pat + ext)
+                                code_l = code.lower()
                                 for d in dirs:
                                     if not d.exists():
                                         continue
-                                    for nm in names:
-                                        if (d / nm).exists():
-                                            return str(d / nm)
-                                    for ext in ('png', 'jpg', 'jpeg', 'webp'):
-                                        hits = sorted(glob.glob(str(d / '**' / f'*{code}*.{ext}'), recursive=True))
-                                        if hits:
-                                            return hits[0]
-                                        if m:
-                                            u, n = m.group(1), int(m.group(2))
-                                            hits = sorted(glob.glob(str(d / '**' / f'{u}_ans_*({n})*.{ext}'), recursive=True))
-                                            if hits:
-                                                return hits[0]
+                                    try:
+                                        files = [f for f in d.rglob('*') if f.is_file() and f.suffix.lower() in exts]
+                                    except Exception:
+                                        files = []
+                                    for f in files:
+                                        if f.name.lower() in targets:
+                                            return str(f)
+                                    for f in files:
+                                        if code_l in f.name.lower():
+                                            return str(f)
                                 return None
-
                             def _pick_ans(r, prob):
                                 for k in ("correct_ans","correct_answer","answer","ans","correct","ans_text","정답"):
                                     for d in (r, prob):
