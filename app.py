@@ -4364,6 +4364,9 @@ if not st.session_state["teacher_authenticated"]:
                                 st.caption(f"[디버그] _ans_imgs=0개, 샘플코드={_codes}")
                                 _test_p = _resolve_master_answer_img("A132227")
                                 st.caption(f"[MA_TEST] A132227 -> {_test_p} | exists={pathlib.Path(_test_p).exists() if _test_p else False}")
+                                _ma_cands = [pathlib.Path(__file__).resolve().parent / "master_answer", pathlib.Path.cwd() / "master_answer", pathlib.Path("master_answer")]
+                                _ma_info = [(str(d), d.exists(), len(list(d.glob("*"))) if d.exists() else -1) for d in _ma_cands]
+                                st.caption(f"[MA_DIRS] {_ma_info}")
                         else:
                             for prob in display_prob_list:
                                 if selected_wrong_notes.get(prob['item_id'], False):
