@@ -5006,7 +5006,7 @@ if not st.session_state["teacher_authenticated"]:
                                                 key=sc_key
                                             )
                                         sc_key = f"self_opt_{p_key}"
-                                form_self_check_flags[p_key] = bool(st.session_state.get(sc_key, locals().get("use_self_check", False)))
+                                form_self_check_flags[p_key] = bool(st.session_state.get(f"self_opt_{p_key}", locals().get("use_self_check", False)))
         
                                 form_answers[p_key] = user_ans
                                 st.markdown("<hr style='margin: 20px 0; border: 1px dashed rgba(128,128,128,0.3);'>", unsafe_allow_html=True)
