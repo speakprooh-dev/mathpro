@@ -4349,15 +4349,19 @@ if not st.session_state["teacher_authenticated"]:
                                     _trs.append("<tr>" + _tds + "</tr>")
                                 st.markdown(f"<div style=\"max-height:420px;overflow-y:auto;border:1px solid #e5e7eb;border-radius:8px;\"><table style=\"width:100%;border-collapse:collapse;font-size:14px;\"><thead><tr>{_ths}</tr></thead><tbody>{''.join(_trs)}</tbody></table></div>", unsafe_allow_html=True)
                             if _ans_imgs:
-                                with st.expander(f"??? 정답 이미지 ({len(_ans_imgs)}개)", expanded=True):
+                                with st.expander(f"정답 이미지 ({len(_ans_imgs)}개)", expanded=True):
                                     for _lbl, _im in _ans_imgs:
                                         st.caption(_lbl)
-                                        st.image(_im, use_container_width=True)
-                                if _ans_imgs:
-                                    with st.expander(f"🖼️ 정답 이미지 ({len(_ans_imgs)}개)", expanded=True):
-                                        for _lbl, _im in _ans_imgs:
-                                            st.caption(_lbl)
+                                        if isinstance(_im, str) and not _im.startswith(("http://", "https://", "data:")):
+                                            if pathlib.Path(_im).exists():
+                                                st.image(_im, use_container_width=True)
+                                            else:
+                                                st.warning(f"파일 없음: {_im}")
+                                        else:
                                             st.image(_im, use_container_width=True)
+                            else:
+                                _codes = [x.get("full_code") for x in (display_prob_list or [])[:5]]
+                                st.caption(f"[디버그] _ans_imgs=0개, 샘플코드={_codes}")
                         else:
                             for prob in display_prob_list:
                                 if selected_wrong_notes.get(prob['item_id'], False):
