@@ -4435,39 +4435,7 @@ if not st.session_state["teacher_authenticated"]:
                                         pass
                                     return None
                             
-                                with st.expander(f"정답 이미지 ({len(_ans_imgs)}개)", expanded=True):
-                                    _rendered_lbls = set()
-                                    for _lbl, _im in _ans_imgs:
-                                        if _lbl in _rendered_lbls:
-                                            continue
-                                        _rendered_lbls.add(_lbl)
-
-                                        st.caption(_lbl)
-                                        shown = False
-
-                                        if isinstance(_im, list):
-                                            for _u in _im:
-                                                raw_bytes = _fetch_img_bytes(_u)
-                                                if raw_bytes:
-                                                    st.image(raw_bytes, width=280)
-                                                    shown = True
-                                                    break
-                                            if not shown and _im:
-                                                continue
-                                        elif isinstance(_im, str) and not _im.startswith(("http://", "https://", "data:")):
-                                            p = pathlib.Path(_im)
-                                            if p.is_file():
-                                                st.image(p.read_bytes(), width=280)
-                                                shown = True
-                                        else:
-                                            raw_bytes = _fetch_img_bytes(_im) if isinstance(_im, str) else None
-                                            if raw_bytes:
-                                                st.image(raw_bytes, width=280)
-                                                shown = True
-
-                                        if not shown:
-                                            continue
-                            else:
+                                _valid_ans_imgs = []                                 for _lbl, _im in _ans_imgs:                                     _bytes = None                                     if isinstance(_im, list):                                         for _u in _im:                                             _b = _fetch_img_bytes(_u)                                             if _b:                                                 _bytes = _b; break                                     elif isinstance(_im, str) and not _im.startswith(("http://", "https://", "data:")):                                         _fp = pathlib.Path(_im)                                         if _fp.is_file():                                             _bytes = _fp.read_bytes()                                     elif isinstance(_im, str):                                         _bytes = _fetch_img_bytes(_im)                                     if _bytes:                                         _valid_ans_imgs.append((_lbl, _bytes))                                 _dedup_imgs = []                                 _seen_lbls = set()                                 for _lbl, _b in _valid_ans_imgs:                                     if _lbl not in _seen_lbls:                                         _seen_lbls.add(_lbl)                                         _dedup_imgs.append((_lbl, _b))                                 if _dedup_imgs:                                     with st.expander(f"정답 이미지 ({len(_dedup_imgs)}개)", expanded=True):                                         for _lbl, _b in _dedup_imgs:                                             st.caption(_lbl)                                             st.image(_b, width=280)                                 else:
                                 _codes = [x.get("full_code") for x in (display_prob_list or [])[:5]]
                                 st.caption(f"[디버그] _ans_imgs=0개, 샘플코드={_codes}")
                                 _test_p = build_master_answer_img_url("A132227")
