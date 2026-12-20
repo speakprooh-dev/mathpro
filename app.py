@@ -4398,18 +4398,45 @@ if not st.session_state["teacher_authenticated"]:
                                     _trs.append("<tr>" + _tds + "</tr>")
                                 st.markdown(f"<div style=\"max-height:420px;overflow-y:auto;border:1px solid #e5e7eb;border-radius:8px;\"><table style=\"width:100%;border-collapse:collapse;font-size:14px;\"><thead><tr>{_ths}</tr></thead><tbody>{''.join(_trs)}</tbody></table></div>", unsafe_allow_html=True)
                             if _ans_imgs:
+                                import urllib.request
+                            
+                                def _fetch_img_bytes(url):
+                                    try:
+                                        req = urllib.request.Request(url, headers={"User-Agent": "Mozilla/5.0"})
+                                        with urllib.request.urlopen(req, timeout=4) as resp:
+                                            if resp.status == 200:
+                                                data = resp.read()
+                                                if data:
+                                                    return data
+                                    except Exception:
+                                        pass
+                                    return None
+                            
                                 with st.expander(f"정답 이미지 ({len(_ans_imgs)}개)", expanded=True):
                                     for _lbl, _im in _ans_imgs:
                                         st.caption(_lbl)
                                         shown = False
                                         if isinstance(_im, list):
                                             for _u in _im:
-                                                try:
-                                                    st.image(_u, use_container_width=True)
+                                                raw_bytes = _fetch_img_bytes(_u)
+                                                if raw_bytes:
+                                                    st.image(raw_bytes, use_container_width=True)
                                                     shown = True
                                                     break
-                                                except Exception:
-                                                    continue
+                                            if not shown and _im:
+                                                st.caption(f"로드 실패: {_im[0]}")
+                                        elif isinstance(_im, str) and not _im.startswith(("http://", "https://", "data:")):
+                                            p = pathlib.Path(_im)
+                                            if p.is_file():
+                                                st.image(p.read_bytes(), use_container_width=True)
+                                                shown = True
+                                        else:
+                                            raw_bytes = _fetch_img_bytes(_im) if isinstance(_im, str) else None
+                                            if raw_bytes:
+                                                st.image(raw_bytes, use_container_width=True)
+                                                shown = True
+                                        if not shown:
+                                            st.caption("정답 이미지를 불러올 수 없습니다.")
                                             if not shown:
                                                 st.caption(f"이미지 없음: {_im[0] if _im else _lbl}")
                                         elif isinstance(_im, str) and not _im.startswith(("http://", "https://", "data:")):
