@@ -3783,7 +3783,27 @@ if not st.session_state["teacher_authenticated"]:
 
         with tab4:
             st.markdown("### 📝 온라인 진단 및 과제 테스트")
-            st.markdown("노트에 푼 후, 정답을 체크하고 **맨 아래 최종 제출 버튼**을 누르면 자동 채점 및 오답노트로 바로 연동됩니다!")
+
+            test_mode_key = f"online_test_input_mode_{selected_student}"
+            if test_mode_key not in st.session_state:
+                st.session_state[test_mode_key] = "🖼️ 문제 보기형"
+
+            test_input_mode = st.radio(
+                "풀이 방식 선택",
+                options=["🖼️ 문제 보기형", "⚡ 정답만 입력형 (드라이브 풀이)"],
+                horizontal=True,
+                key=test_mode_key,
+            )
+            is_answer_only_mode = (test_input_mode == "⚡ 정답만 입력형 (드라이브 풀이)")
+
+            if is_answer_only_mode:
+                st.info(
+                    "**1단계** 태블릿·구글 드라이브로 푼 뒤 → "
+                    "**2단계** 아래 번호별 답안 입력(서술형·풀이는 셀프채점 체크) → "
+                    "**3단계** 제출 후 자동 채점 및 셀프채점 확인"
+                )
+            else:
+                st.markdown("노트에 푼 후, 정답을 체크하고 **맨 아래 최종 제출 버튼**을 누르면 자동 채점 및 오답노트로 바로 연동됩니다!")
             
             conn_test, db_type_test = get_db_connection()
             c_test = conn_test.cursor()
@@ -4639,10 +4659,13 @@ if not st.session_state["teacher_authenticated"]:
                                     db_mode_key=st.session_state.get("student_db_mode", "supabase"),
                                     type_num=prob_type_form,
                                 )
-                                if prob["img_bytes"]:
-                                    st.image(prob["img_bytes"], width=480)
+                                if is_answer_only_mode:
+                                    st.caption("📲 드라이브 풀이 모드: 문제 이미지는 생략했습니다. 답안만 입력하세요.")
                                 else:
-                                    st.info("💡 등록된 문제 이미지가 없습니다.")
+                                    if prob["img_bytes"]:
+                                        st.image(prob["img_bytes"], width=480)
+                                    else:
+                                        st.info("💡 등록된 문제 이미지가 없습니다.")
         
                                 ans_str = str(prob.get("answer", "")).strip()
                                 filename_str = str(prob.get("filename", "")).strip()
@@ -4801,7 +4824,18 @@ if not st.session_state["teacher_authenticated"]:
                             st.session_state[f"submitted_{selected_session_id}"] = True
                             st.session_state[f"all_results_{selected_session_id}"] = all_results
                             st.session_state[f"correct_count_{selected_session_id}"] = correct_count
+                            has_self_or_subj = any(
+                                r.get("user_ans") == "셀프채점시대기"
+                                or not detect_multiple_choice(
+                                    next((p.get("answer", "") for p in problem_list if p["full_code"] == r["full_code"]), ""),
+                                    next((p.get("filename", "") for p in problem_list if p["full_code"] == r["full_code"]), ""),
+                                )
+                                for r in all_results
+                                if r.get("is_correct") != 1
+                            )
                             st.session_state[f"just_submitted_{selected_session_id}"] = True
+                            if is_answer_only_mode and has_self_or_subj:
+                                st.session_state[f"retry_stage_{selected_session_id}"] = "quick_check"
                             if f"force_retest_{selected_session_id}" in st.session_state:
                                 del st.session_state[f"force_retest_{selected_session_id}"]
                             st.balloons()
