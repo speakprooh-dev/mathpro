@@ -4088,6 +4088,8 @@ if not st.session_state["teacher_authenticated"]:
                         if not is_answer_only_mode:
                             st.markdown(f"### 📝 검토 문항 ({len(display_prob_list)}개)")
 
+                        current_checked_item_ids = []
+                        manual_wrong_units = {}
                         selected_wrong_notes = {}
 
                         all_f_codes = [prob["full_code"] for prob in display_prob_list]
@@ -4288,7 +4290,19 @@ if not st.session_state["teacher_authenticated"]:
                             _c_ok = sum(1 for x in _rows if x["결과"] == "O")
                             st.success(f"채점 완료: {_c_ok} / {len(_rows)}문항")
                             if _rows:
-                                st.dataframe(_rows, use_container_width=True, hide_index=True)
+                                import html as _html
+                                _cols = ["코드", "문항", "정답", "결과", "내 답"]
+                                _ths = "".join(f"<th style=\"text-align:left;padding:8px;border-bottom:1px solid #ddd;background:#f7f7f7;position:sticky;top:0;\">" + _html.escape(c) + "</th>" for c in _cols)
+                                _trs = []
+                                for _row in _rows:
+                                    _tds = "".join(f"<td style=\"padding:8px;border-bottom:1px solid #eee;\">" + _html.escape(str(_row.get(c, "-"))) + "</td>" for c in _cols)
+                                    _trs.append("<tr>" + _tds + "</tr>")
+                                st.markdown(f"<div style=\"max-height:420px;overflow-y:auto;border:1px solid #e5e7eb;border-radius:8px;\"><table style=\"width:100%;border-collapse:collapse;font-size:14px;\"><thead><tr>{_ths}</tr></thead><tbody>{''.join(_trs)}</tbody></table></div>", unsafe_allow_html=True)
+                            if _ans_imgs:
+                                with st.expander(f"??? 정답 이미지 ({len(_ans_imgs)}개)", expanded=True):
+                                    for _lbl, _im in _ans_imgs:
+                                        st.caption(_lbl)
+                                        st.image(_im, use_container_width=True)
                                 if _ans_imgs:
                                     with st.expander(f"🖼️ 정답 이미지 ({len(_ans_imgs)}개)", expanded=True):
                                         for _lbl, _im in _ans_imgs:
