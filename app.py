@@ -4453,7 +4453,7 @@ if not st.session_state["teacher_authenticated"]:
                                                     shown = True
                                                     break
                                             if not shown and _im:
-                                                st.caption(f"로드 실패: {_im[0]}")
+                                                continue
                                         elif isinstance(_im, str) and not _im.startswith(("http://", "https://", "data:")):
                                             p = pathlib.Path(_im)
                                             if p.is_file():
@@ -4466,7 +4466,7 @@ if not st.session_state["teacher_authenticated"]:
                                                 shown = True
 
                                         if not shown:
-                                            st.caption("정답 이미지를 불러올 수 없습니다.")
+                                            continue
                             else:
                                 _codes = [x.get("full_code") for x in (display_prob_list or [])[:5]]
                                 st.caption(f"[디버그] _ans_imgs=0개, 샘플코드={_codes}")
@@ -4631,8 +4631,9 @@ if not st.session_state["teacher_authenticated"]:
                         just_submitted_key = f"just_submitted_{sess_id}"
                     
                         if st.session_state.get(just_submitted_key, False):
-                            if len(quick_check_targets) > 0 and not locals().get("is_answer_only_mode"):
-                                st.session_state[retry_stage_key] = "quick_check"
+                            if False:
+                                if len(quick_check_targets) > 0 and not locals().get("is_answer_only_mode"):
+                                    st.session_state[retry_stage_key] = "quick_check"
                             elif len(wrong_items_for_retry) > 0:
                                 st.session_state[retry_stage_key] = "retry"
                             else:
@@ -6354,3 +6355,4 @@ else:
                                             st.image(img_path, use_container_width=True)
         else:
             st.info("아직 제출된 온라인 테스트 내역이 없습니다.")
+
