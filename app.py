@@ -13,6 +13,27 @@ import pathlib
 
 st.set_page_config(page_title="MathPro 학생 맞춤 학습 로드맵", page_icon="📐", layout="centered")
 
+st.markdown(
+    """
+    <style>
+    table th {
+        background-color: #1f2937 !important;
+        color: #f9fafb !important;
+        border-color: #374151 !important;
+    }
+    table td {
+        color: inherit !important;
+        border-color: #374151 !important;
+    }
+    [data-testid="stDataFrame"] [role="columnheader"] {
+        background-color: #1f2937 !important;
+        color: #f9fafb !important;
+    }
+    </style>
+    """,
+    unsafe_allow_html=True,
+)
+
 # 💡 카드 외곽선, 체크박스-버튼 컴팩트 정렬 및 모바일 가로 넘침/잘림 방지 CSS 스타일
 st.markdown("""
 <style>
@@ -4426,7 +4447,7 @@ if not st.session_state["teacher_authenticated"]:
                                             for _u in _im:
                                                 raw_bytes = _fetch_img_bytes(_u)
                                                 if raw_bytes:
-                                                    st.image(raw_bytes, use_container_width=True)
+                                                    st.image(raw_bytes, width=280)
                                                     shown = True
                                                     break
                                             if not shown and _im:
@@ -4434,12 +4455,12 @@ if not st.session_state["teacher_authenticated"]:
                                         elif isinstance(_im, str) and not _im.startswith(("http://", "https://", "data:")):
                                             p = pathlib.Path(_im)
                                             if p.is_file():
-                                                st.image(p.read_bytes(), use_container_width=True)
+                                                st.image(p.read_bytes(), width=280)
                                                 shown = True
                                         else:
                                             raw_bytes = _fetch_img_bytes(_im) if isinstance(_im, str) else None
                                             if raw_bytes:
-                                                st.image(raw_bytes, use_container_width=True)
+                                                st.image(raw_bytes, width=280)
                                                 shown = True
 
                                         if not shown:
