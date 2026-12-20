@@ -3076,119 +3076,82 @@ if not st.session_state["teacher_authenticated"]:
             with cols_r[0]: st.progress(safe_routine_progress)
             with cols_r[1]: st.markdown(f"<div style='text-align:right; font-weight:bold; color:#F59E0B;'>{routine_rate}%</div>", unsafe_allow_html=True)
 
-        with st.expander("📈 단원별 테스트 정답률 보기 (정답률 낮은 순)", expanded=False):
-            stu_days_opt = st.selectbox(
-                "조회 기간",
-                options=[14, 30, 90],
-                index=1,
-                format_func=lambda d: f"최근 {d}일",
-                key=f"stu_unit_acc_days_{selected_student}"
+        with st.expander("📊 학습 정답률 보기 (단원·유형 통합 / 최근 테스트)", expanded=False):
+            view_mode = st.radio(
+                "보기 기준",
+                ["단원·유형별 통합", "단원별 통합", "최근 테스트(기간별)"],
+                horizontal=True,
+                key=f"stu_acc_view_mode_{selected_student}",
             )
-            cur_stu_db_mode = st.session_state.get("student_db_mode", "supabase")
-            unit_acc_rows = get_student_unit_accuracy_summary(
-                selected_student,
-                days_limit=stu_days_opt,
-                db_mode_key=cur_stu_db_mode,
-            )
-            if unit_acc_rows:
-                all_unit_labels = [row["단원"] for row in unit_acc_rows]
-                filter_key = f"stu_unit_filter_{selected_student}"
 
-                def _normalize_ch_name(txt: str) -> str:
-                    s = str(txt or "").strip()
-                    s = re.sub(r"^\d+[\.\)\s-]+", "", s)
-                    s = re.sub(r"[^가-힣A-Za-z0-9]", "", s).lower()
-                    return s
-
-                assigned_ch_norms = {
-                    _normalize_ch_name(m[2])
-                    for m in (milestones or [])
-                    if len(m) > 2 and _normalize_ch_name(m[2])
-                }
-
-                default_assigned_labels = []
-                if assigned_ch_norms:
-                    for lbl in all_unit_labels:
-                        # "1021 · 나머지정리"에서 단원명 부분만 추출해 비교
-                        pure_name = lbl.split("·", 1)[1].strip() if "·" in lbl else lbl
-                        norm_lbl = _normalize_ch_name(pure_name)
-                        if norm_lbl and any(
-                            (norm_lbl in ac) or (ac in norm_lbl)
-                            for ac in assigned_ch_norms
-                        ):
-                            default_assigned_labels.append(lbl)
-
-                initial_defaults = default_assigned_labels if default_assigned_labels else list(all_unit_labels)
-
-                if filter_key not in st.session_state:
-                    st.session_state[filter_key] = initial_defaults
-
-                # 새 단원이 추가된 경우 기존 선택값 유지하되 유효한 옵션만 반영
-                current_saved = [x for x in st.session_state[filter_key] if x in all_unit_labels]
-                if len(current_saved) != len(st.session_state[filter_key]):
-                    st.session_state[filter_key] = current_saved
-
-                col_f1, col_f2 = st.columns([3.2, 1.3])
-                with col_f1:
-                    selected_unit_labels = st.multiselect(
-                        "표시할 단원 선택 (×로 빼고, 칸 클릭해 다시 추가)",
-                        options=all_unit_labels,
-                        key=filter_key,
-                    )
-                with col_f2:
-                    st.markdown("<div style='height: 28px;'></div>", unsafe_allow_html=True)
-                    if st.button("↩️ 전체 보기", key=f"btn_reset_unit_filter_{selected_student}", use_container_width=True):
-                        st.session_state[filter_key] = list(all_unit_labels)
-                        st.rerun()
-                filtered_rows = [
-                    row for row in unit_acc_rows
-                    if row["단원"] in selected_unit_labels
-                ]
-                if filtered_rows:
-                    st.dataframe(pd.DataFrame(filtered_rows), use_container_width=True, hide_index=True)
-                else:
-                    st.caption("선택된 단원이 없습니다. 위에서 표시할 단원을 선택해 주세요.")
-            else:
-                st.caption("선택한 기간에 집계된 온라인 테스트 단원 기록이 없습니다.")
-
-        with st.expander("📚 단원별 통합 정답률 보기 (PC + 온라인 합산)", expanded=False):
-            cur_stu_db_mode_u = st.session_state.get("student_db_mode", "supabase")
-            all_type_rows_u = get_student_type_accuracy_rows(
-                student_name=selected_student,
-                unit_code_filter="",
-                db_mode_key=cur_stu_db_mode_u,
-            )
-            if all_type_rows_u:
-                unit_agg_map = {}
-                for r in all_type_rows_u:
-                    u_code = str(r.get("unit_code") or "").strip().upper()
-                    if not u_code:
-                        continue
-                    try:
-                        c_part, t_part = str(r.get("ratio_disp", "0/0")).split("/", 1)
-                        c_val, t_val = int(c_part), int(t_part)
-                    except Exception:
-                        c_val, t_val = 0, 0
-                    if u_code not in unit_agg_map:
-                        unit_agg_map[u_code] = [0, 0]
-                    unit_agg_map[u_code][0] += c_val
-                    unit_agg_map[u_code][1] += t_val
-
-                unit_summary_rows = []
-                for u_code, (c_sum, t_sum) in unit_agg_map.items():
-                    if t_sum <= 0:
-                        continue
-                    pct_u = round((c_sum / t_sum) * 100.0, 1)
-                    unit_summary_rows.append({
-                        "단원": format_student_unit_label(u_code),
-                        "단원 정답률": f"{pct_u:.1f}%",
-                        "정답/총문항": f"{c_sum}/{t_sum}",
-                        "상태": _calc_type_accuracy_status(pct_u),
-                        "_pct": pct_u,
+            if view_mode == "단원·유형별 통합":
+                cur_stu_db_mode_t = st.session_state.get("student_db_mode", "supabase")
+                all_type_rows = get_student_type_accuracy_rows(
+                    student_name=selected_student,
+                    unit_code_filter="",
+                    db_mode_key=cur_stu_db_mode_t,
+                )
+                if all_type_rows:
+                    unit_options_t = ["전체 단원"] + sorted({
+                        format_student_unit_label(r["unit_code"]) for r in all_type_rows
                     })
+                    sel_unit_label_t = st.selectbox(
+                        "단원 선택",
+                        options=unit_options_t,
+                        key=f"stu_type_acc_unit_{selected_student}",
+                    )
+                    sel_unit_code_t = (
+                        sel_unit_label_t.split("·", 1)[0].strip()
+                        if sel_unit_label_t != "전체 단원"
+                        else ""
+                    )
+                    filtered_type_rows = [
+                        {
+                            "단원": format_student_unit_label(r["unit_code"]),
+                            "유형": r["type_num"],
+                            "정답률": r["pct_disp"],
+                            "정답/총문항": r["ratio_disp"],
+                            "상태": r["status_disp"],
+                        }
+                        for r in all_type_rows
+                        if not sel_unit_code_t or r["unit_code"] == sel_unit_code_t
+                    ]
+                    filtered_type_rows.sort(key=_type_sort_key)
+                    st.dataframe(pd.DataFrame(filtered_type_rows), use_container_width=True, hide_index=True)
+                else:
+                    st.caption("아직 집계된 단원·유형별 통계가 없습니다.")
 
-                unit_summary_rows.sort(key=lambda x: (x["_pct"], x["단원"]))
-                if unit_summary_rows:
+            elif view_mode == "단원별 통합":
+                cur_stu_db_mode_u = st.session_state.get("student_db_mode", "supabase")
+                all_type_rows_u = get_student_type_accuracy_rows(
+                    student_name=selected_student,
+                    unit_code_filter="",
+                    db_mode_key=cur_stu_db_mode_u,
+                )
+                if all_type_rows_u:
+                    unit_agg_map = {}
+                    for r in all_type_rows_u:
+                        u_code = str(r.get("unit_code") or "").strip().upper()
+                        if not u_code:
+                            continue
+                        c_val, t_val = map(int, str(r.get("ratio_disp", "0/0")).split("/", 1))
+                        unit_agg_map.setdefault(u_code, [0, 0])
+                        unit_agg_map[u_code][0] += c_val
+                        unit_agg_map[u_code][1] += t_val
+
+                    unit_summary_rows = []
+                    for u_code, (c_sum, t_sum) in unit_agg_map.items():
+                        if t_sum <= 0:
+                            continue
+                        pct_u = round((c_sum / t_sum) * 100.0, 1)
+                        unit_summary_rows.append({
+                            "단원": format_student_unit_label(u_code),
+                            "단원 정답률": f"{pct_u:.1f}%",
+                            "정답/총문항": f"{c_sum}/{t_sum}",
+                            "상태": _calc_type_accuracy_status(pct_u),
+                            "_pct": pct_u,
+                        })
+                    unit_summary_rows.sort(key=lambda x: (x["_pct"], x["단원"]))
                     st.dataframe(
                         pd.DataFrame([{k: v for k, v in row.items() if k != "_pct"} for row in unit_summary_rows]),
                         use_container_width=True,
@@ -3196,76 +3159,25 @@ if not st.session_state["teacher_authenticated"]:
                     )
                 else:
                     st.caption("집계된 단원별 합산 기록이 없습니다.")
+
             else:
-                st.caption("아직 집계된 단원·유형별 통계가 없습니다. 선생님 PC에서 [최신화] 후 반영됩니다.")
-
-        with st.expander("📊 단원·유형별 통합 정답률 보기 (PC + 온라인 합산)", expanded=False):
-            cur_stu_db_mode_t = st.session_state.get("student_db_mode", "supabase")
-            all_type_rows = get_student_type_accuracy_rows(
-                student_name=selected_student,
-                unit_code_filter="",
-                db_mode_key=cur_stu_db_mode_t,
-            )
-            if all_type_rows:
-                unit_options_t = ["전체 단원"] + sorted({
-                    format_student_unit_label(r["unit_code"]) for r in all_type_rows
-                })
-                sel_unit_label_t = st.selectbox(
-                    "단원 선택",
-                    options=unit_options_t,
-                    key=f"stu_type_acc_unit_{selected_student}",
+                stu_days_opt = st.selectbox(
+                    "조회 기간",
+                    options=[14, 30, 90],
+                    index=1,
+                    format_func=lambda d: f"최근 {d}일",
+                    key=f"stu_unit_acc_days_{selected_student}",
                 )
-                sel_unit_code_t = (
-                    sel_unit_label_t.split("·", 1)[0].strip()
-                    if sel_unit_label_t != "전체 단원"
-                    else ""
+                cur_stu_db_mode = st.session_state.get("student_db_mode", "supabase")
+                unit_acc_rows = get_student_unit_accuracy_summary(
+                    selected_student,
+                    days_limit=stu_days_opt,
+                    db_mode_key=cur_stu_db_mode,
                 )
-
-                def _type_sort_key(row_dict):
-                    u_label = str(row_dict.get("단원") or "")
-                    t_label = str(row_dict.get("유형") or "")
-
-                    # 단원 코드 숫자 우선 정렬 (예: 103·복소수 -> 103, 1021·나머지정리 -> 1021)
-                    u_prefix = u_label.split("·", 1)[0].strip()
-                    m_u = re.search(r"^([A-Z]*)(\d+)", u_prefix.upper())
-                    if m_u:
-                        u_key = (0, int(m_u.group(2)), m_u.group(1), u_label)
-                    else:
-                        u_key = (1, 999999, u_prefix, u_label)
-
-                    # 유형 번호 정렬 (예: 유형 01 -> 1, 유형 06-(a) -> (6, 'a'))
-                    m_t = re.search(r"(\d+)(?:\s*-\s*\(?([a-zA-Z0-9]+)\)?)?", t_label)
-                    if m_t:
-                        t_num = int(m_t.group(1))
-                        t_sub = (m_t.group(2) or "").lower()
-                        t_key = (0, t_num, t_sub, t_label)
-                    else:
-                        t_key = (1, 999999, t_label.lower(), t_label)
-
-                    return (u_key, t_key)
-
-                filtered_type_rows = [
-                    {
-                        "단원": format_student_unit_label(r["unit_code"]),
-                        "유형": r["type_num"],
-                        "정답률": r["pct_disp"],
-                        "정답/총문항": r["ratio_disp"],
-                        "상태": r["status_disp"],
-                    }
-                    for r in all_type_rows
-                    if not sel_unit_code_t or r["unit_code"] == sel_unit_code_t
-                ]
-                filtered_type_rows.sort(key=_type_sort_key)
-                if filtered_type_rows:
-                    st.dataframe(
-                        pd.DataFrame(filtered_type_rows),
-                        use_container_width=True,
-                        hide_index=True,
-                    )
+                if unit_acc_rows:
+                    st.dataframe(pd.DataFrame(unit_acc_rows), use_container_width=True, hide_index=True)
                 else:
-                    st.caption("선택한 단원의 유형별 통계가 없습니다.")
-            else:
-                st.caption("아직 집계된 단원·유형별 통계가 없습니다. 선생님 PC에서 [최신화] 후 반영됩니다.")
+                    st.caption("선택한 기간에 집계된 온라인 테스트 단원 기록이 없습니다.")
 
         tab1, tab2, tab3, tab4 = st.tabs(["📘 개념 진도", "📚 날짜별 숙제", "💬 오답·질문 관리", "📝 온라인 테스트"])
 
