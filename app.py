@@ -4288,35 +4288,56 @@ if not st.session_state["teacher_authenticated"]:
                                 return t
 
                             def _resolve_master_answer_img(code):
-                                import pathlib, re
-                                code = str(code or '').strip()
-                                if not code:
+                                code_s = str(code or "").strip().upper()
+                                if not code_s:
                                     return None
-                                base_dir = pathlib.Path(__file__).resolve().parent / 'master_answer'
-                                dirs = [base_dir, pathlib.Path.cwd() / 'master_answer', pathlib.Path('master_answer')]
-                                m = re.match(r'^([A-Za-z0-9]+?)(\d{2,4})$', code)
-                                exts = ('.png', '.jpg', '.jpeg', '.webp')
+                            
+                                base_dirs = [
+                                    pathlib.Path(__file__).resolve().parent / "master_answer",
+                                    pathlib.Path.cwd() / "master_answer",
+                                    pathlib.Path("master_answer"),
+                                ]
+                                exts = (".png", ".jpg", ".jpeg", ".webp")
+                            
+                                m = re.match(r"^([A-Z0-9]+?)(\d{2,4})$", code_s)
                                 candidates = []
                                 if m:
-                                    u, n = m.group(1), int(m.group(2))
-                                    for num_s in (str(n), f'{n:03d}', f'{n:04d}'):
-                                        for pat in (f'{u}_ans_({num_s})', f'{u}_ans_{num_s}', f'{u}_{num_s}'):
-                                            for ext in exts:
-                                                candidates.append(pat + ext)
-                                for d in dirs:
+                                    u_raw, n_val = m.group(1), int(m.group(2))
+                                    prefixes = [u_raw]
+                                    if len(u_raw) > 3:
+                                        prefixes.append(u_raw[:3])
+                                    for p in dict.fromkeys(prefixes):
+                                        for num_s in (str(n_val), f"{n_val:03d}", f"{n_val:04d}"):
+                                            for pat in (
+                                                f"{p}_ans_({num_s})",
+                                                f"{p}_ans_{num_s}",
+                                                f"{p}_{num_s}",
+                                            ):
+                                                for ext in exts:
+                                                    candidates.append((pat + ext).lower())
+                            
+                                target_set = set(candidates)
+                                for d in base_dirs:
                                     if not d.exists():
                                         continue
-                                    for nm in candidates:
-                                        fp = d / nm
-                                        if fp.exists():
-                                            return str(fp)
+                                    # 1차: 직접 경로 매칭 (빠름)
+                                    for nm in target_set:
+                                        for fp in (d / nm, d / nm.upper()):
+                                            if fp.is_file():
+                                                return str(fp)
+                                    # 2차: 대소문자 무시 매칭
                                     try:
-                                        target_set = {c.lower() for c in candidates}
-                                        for fp in d.rglob('*'):
+                                        for fp in d.iterdir():
                                             if fp.is_file() and fp.suffix.lower() in exts and fp.name.lower() in target_set:
                                                 return str(fp)
                                     except Exception:
                                         pass
+                            
+                                # 3차: 못 찾으면 GitHub/jsDelivr URL 폴백
+                                if m:
+                                    u_part = m.group(1)[:3] if len(m.group(1)) > 3 else m.group(1)
+                                    num_3 = f"{int(m.group(2)):03d}"
+                                    return f"https://cdn.jsdelivr.net/gh/speakprooh-dev/mathpro@main/master_answer/{u_part}_ans_({num_3}).png"
                                 return None
                             def _pick_ans(r, prob):
                                 for k in ("correct_ans","correct_answer","answer","ans","correct","ans_text","정답"):
