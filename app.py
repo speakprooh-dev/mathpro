@@ -4382,7 +4382,7 @@ if not st.session_state["teacher_authenticated"]:
                                     "결과": "O" if _ok else "X",
                                     "내 답": _user_ans_txt,
                                 })
-                                _need_img = (_ans_txt == "-") or (_user_ans_txt.strip() == "셀프채점시대기")
+                                _need_img = (_ans_txt == "-") or (_user_ans_txt.strip() in ("셀프채점시대기", "O(직접체크)", "X(직접체크)", "미선택"))
                                 _img = (
                                     next(
                                         (
@@ -4935,6 +4935,11 @@ if not st.session_state["teacher_authenticated"]:
                                     )
                                     user_ans = "셀프채점시대기"
                                     form_self_check_flags[p_key] = True
+                                    if is_answer_only_mode:
+                                        _ox_map = st.session_state.setdefault("direct_ox_map", {})
+                                        _ox_key = f"{selected_session_id}_{p_key}"
+                                        _ox_pick = st.radio(f"{idx + 1}번 내 풀이 채점 (O/X)", ["미선택", "O", "X"], index=["미선택", "O", "X"].index(_ox_map.get(_ox_key, "미선택")), horizontal=True, key=f"direct_ox_{_ox_key}")
+                                        _ox_map[_ox_key] = _ox_pick
                                 else:
                                     is_multiple_choice = detect_multiple_choice(ans_str, filename_str)
 
@@ -4996,7 +5001,12 @@ if not st.session_state["teacher_authenticated"]:
                                 is_user_self_check = form_self_check_flags.get(p_key, False)
                                 raw_u_ans = form_answers.get(p_key, "")
                         
-                                if is_auto_self_check:
+                                _d_ox = st.session_state.get("direct_ox_map", {}).get(f"{selected_session_id}_{p_key}", "미선택")
+                                if is_answer_only_mode and is_auto_self_check and _d_ox in ("O", "X"):
+                                    is_correct = 1 if _d_ox == "O" else 0
+                                    real_ans = "-"
+                                    u_ans = f"{_d_ox}(직접체크)"
+                                elif is_auto_self_check:
                                     is_correct = 0
                                     real_ans = "-"
                                     u_ans = "셀프채점시대기"
@@ -5079,7 +5089,7 @@ if not st.session_state["teacher_authenticated"]:
                                 if r.get("is_correct") != 1
                             )
                             st.session_state[f"just_submitted_{selected_session_id}"] = True
-                            if is_answer_only_mode and has_self_or_subj:
+                            if (not is_answer_only_mode) and has_self_or_subj:
                                 st.session_state[f"retry_stage_{selected_session_id}"] = "quick_check"
                             if f"force_retest_{selected_session_id}" in st.session_state:
                                 del st.session_state[f"force_retest_{selected_session_id}"]
