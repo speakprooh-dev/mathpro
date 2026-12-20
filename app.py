@@ -4292,34 +4292,31 @@ if not st.session_state["teacher_authenticated"]:
                                 code = str(code or '').strip()
                                 if not code:
                                     return None
-                                dirs = [
-                                    pathlib.Path(__file__).resolve().parent / 'master_answer',
-                                    pathlib.Path.cwd() / 'master_answer',
-                                    pathlib.Path('master_answer'),
-                                ]
+                                base_dir = pathlib.Path(__file__).resolve().parent / 'master_answer'
+                                dirs = [base_dir, pathlib.Path.cwd() / 'master_answer', pathlib.Path('master_answer')]
                                 m = re.match(r'^([A-Za-z0-9]+?)(\d{2,4})$', code)
                                 exts = ('.png', '.jpg', '.jpeg', '.webp')
-                                targets = set()
+                                candidates = []
                                 if m:
-                                    u, n = m.group(1).lower(), int(m.group(2))
+                                    u, n = m.group(1), int(m.group(2))
                                     for num_s in (str(n), f'{n:03d}', f'{n:04d}'):
                                         for pat in (f'{u}_ans_({num_s})', f'{u}_ans_{num_s}', f'{u}_{num_s}'):
                                             for ext in exts:
-                                                targets.add(pat + ext)
-                                code_l = code.lower()
+                                                candidates.append(pat + ext)
                                 for d in dirs:
                                     if not d.exists():
                                         continue
+                                    for nm in candidates:
+                                        fp = d / nm
+                                        if fp.exists():
+                                            return str(fp)
                                     try:
-                                        files = [f for f in d.rglob('*') if f.is_file() and f.suffix.lower() in exts]
+                                        target_set = {c.lower() for c in candidates}
+                                        for fp in d.rglob('*'):
+                                            if fp.is_file() and fp.suffix.lower() in exts and fp.name.lower() in target_set:
+                                                return str(fp)
                                     except Exception:
-                                        files = []
-                                    for f in files:
-                                        if f.name.lower() in targets:
-                                            return str(f)
-                                    for f in files:
-                                        if code_l in f.name.lower():
-                                            return str(f)
+                                        pass
                                 return None
                             def _pick_ans(r, prob):
                                 for k in ("correct_ans","correct_answer","answer","ans","correct","ans_text","정답"):
