@@ -4413,9 +4413,15 @@ if not st.session_state["teacher_authenticated"]:
                                     return None
                             
                                 with st.expander(f"정답 이미지 ({len(_ans_imgs)}개)", expanded=True):
+                                    _rendered_lbls = set()
                                     for _lbl, _im in _ans_imgs:
+                                        if _lbl in _rendered_lbls:
+                                            continue
+                                        _rendered_lbls.add(_lbl)
+
                                         st.caption(_lbl)
                                         shown = False
+
                                         if isinstance(_im, list):
                                             for _u in _im:
                                                 raw_bytes = _fetch_img_bytes(_u)
@@ -4435,21 +4441,7 @@ if not st.session_state["teacher_authenticated"]:
                                             if raw_bytes:
                                                 st.image(raw_bytes, use_container_width=True)
                                                 shown = True
-                                        if not shown:
-                                            st.caption("정답 이미지를 불러올 수 없습니다.")
-                                            if not shown:
-                                                st.caption(f"이미지 없음: {_im[0] if _im else _lbl}")
-                                        elif isinstance(_im, str) and not _im.startswith(("http://", "https://", "data:")):
-                                            p = pathlib.Path(_im)
-                                            if p.is_file():
-                                                st.image(p.read_bytes(), use_container_width=True)
-                                                shown = True
-                                        else:
-                                            try:
-                                                st.image(_im, use_container_width=True)
-                                                shown = True
-                                            except Exception:
-                                                pass
+
                                         if not shown:
                                             st.caption("정답 이미지를 불러올 수 없습니다.")
                             else:
