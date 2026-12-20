@@ -4303,13 +4303,9 @@ if not st.session_state["teacher_authenticated"]:
                                 candidates = []
                                 if m:
                                     u_raw, n_val = m.group(1), int(m.group(2))
-                                    prefixes = [u_raw]
+                                    prefixes = [u_raw]  # 예: A101_ans_(007).png 우선
                                     if u_raw.startswith("A") and len(u_raw) > 1:
-                                        prefixes.append(u_raw[1:])          # 예: A101 -> 101
-                                    if len(u_raw) > 3:
-                                        prefixes.append(u_raw[:3])
-                                        if u_raw.startswith("A") and len(u_raw[1:]) >= 3:
-                                            prefixes.append(u_raw[1:4])     # 예: A101 -> 101
+                                        prefixes.append(u_raw[1:])  # 보조: 101_ans_(007).png
                                     for p in dict.fromkeys(prefixes):
                                         for num_s in (str(n_val), f"{n_val:03d}", f"{n_val:04d}"):
                                             for pat in (
@@ -4324,12 +4320,10 @@ if not st.session_state["teacher_authenticated"]:
                                 for d in base_dirs:
                                     if not d.exists():
                                         continue
-                                    # 1차: 직접 경로 매칭 (빠름)
-                                    for nm in target_set:
+                                    for nm in candidates:
                                         for fp in (d / nm, d / nm.upper()):
                                             if fp.is_file():
                                                 return str(fp)
-                                    # 2차: 대소문자 무시 매칭
                                     try:
                                         for fp in d.iterdir():
                                             if fp.is_file() and fp.suffix.lower() in exts and fp.name.lower() in target_set:
@@ -4337,12 +4331,10 @@ if not st.session_state["teacher_authenticated"]:
                                     except Exception:
                                         pass
                             
-                                # 3차: 못 찾으면 GitHub/jsDelivr URL 폴백
                                 if m:
                                     u_raw = m.group(1)
-                                    u_part = u_raw[1:] if u_raw.startswith("A") and len(u_raw) > 1 else u_raw
                                     num_3 = f"{int(m.group(2)):03d}"
-                                    return f"https://cdn.jsdelivr.net/gh/speakprooh-dev/mathpro@main/master_answer/{u_part}_ans_({num_3}).png"
+                                    return f"https://cdn.jsdelivr.net/gh/speakprooh-dev/mathpro@main/master_answer/{u_raw}_ans_({num_3}).png"
                                 return None
                             def _pick_ans(r, prob):
                                 for k in ("correct_ans","correct_answer","answer","ans","correct","ans_text","정답"):
@@ -4405,12 +4397,16 @@ if not st.session_state["teacher_authenticated"]:
                                     for _lbl, _im in _ans_imgs:
                                         st.caption(_lbl)
                                         if isinstance(_im, str) and not _im.startswith(("http://", "https://", "data:")):
-                                            if pathlib.Path(_im).exists():
-                                                st.image(_im, use_container_width=True)
+                                            p = pathlib.Path(_im)
+                                            if p.is_file():
+                                                st.image(p.read_bytes(), use_container_width=True)
                                             else:
-                                                st.warning(f"파일 없음: {_im}")
+                                                st.caption(f"정답 이미지 파일 없음: {p.name}")
                                         else:
-                                            st.image(_im, use_container_width=True)
+                                            try:
+                                                st.image(_im, use_container_width=True)
+                                            except Exception:
+                                                st.caption("정답 이미지를 불러올 수 없습니다.")
                             else:
                                 _codes = [x.get("full_code") for x in (display_prob_list or [])[:5]]
                                 st.caption(f"[디버그] _ans_imgs=0개, 샘플코드={_codes}")
