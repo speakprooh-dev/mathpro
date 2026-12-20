@@ -4304,8 +4304,12 @@ if not st.session_state["teacher_authenticated"]:
                                 if m:
                                     u_raw, n_val = m.group(1), int(m.group(2))
                                     prefixes = [u_raw]
+                                    if u_raw.startswith("A") and len(u_raw) > 1:
+                                        prefixes.append(u_raw[1:])          # 예: A101 -> 101
                                     if len(u_raw) > 3:
                                         prefixes.append(u_raw[:3])
+                                        if u_raw.startswith("A") and len(u_raw[1:]) >= 3:
+                                            prefixes.append(u_raw[1:4])     # 예: A101 -> 101
                                     for p in dict.fromkeys(prefixes):
                                         for num_s in (str(n_val), f"{n_val:03d}", f"{n_val:04d}"):
                                             for pat in (
@@ -4335,7 +4339,8 @@ if not st.session_state["teacher_authenticated"]:
                             
                                 # 3차: 못 찾으면 GitHub/jsDelivr URL 폴백
                                 if m:
-                                    u_part = m.group(1)[:3] if len(m.group(1)) > 3 else m.group(1)
+                                    u_raw = m.group(1)
+                                    u_part = u_raw[1:] if u_raw.startswith("A") and len(u_raw) > 1 else u_raw
                                     num_3 = f"{int(m.group(2)):03d}"
                                     return f"https://cdn.jsdelivr.net/gh/speakprooh-dev/mathpro@main/master_answer/{u_part}_ans_({num_3}).png"
                                 return None
