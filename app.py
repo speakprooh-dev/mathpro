@@ -4366,6 +4366,10 @@ if not st.session_state["teacher_authenticated"]:
                                 _ma_cands = [pathlib.Path(__file__).resolve().parent / "master_answer", pathlib.Path.cwd() / "master_answer", pathlib.Path("master_answer")]
                                 _ma_info = [(str(d), d.exists(), len(list(d.glob("*"))) if d.exists() else -1) for d in _ma_cands]
                                 st.caption(f"[MA_DIRS] {_ma_info}")
+                                _p227 = pathlib.Path("/mount/src/mathpro/master_answer/A132_ans_(227).png")
+                                _fn_ln = getattr(_resolve_master_answer_img, "__code__", None)
+                                _fn_ln = _fn_ln.co_firstlineno if _fn_ln else -1
+                                st.caption(f"[MA_RAW] p227_exists={_p227.exists()} | fn_line={_fn_ln}")
                         else:
                             for prob in display_prob_list:
                                 if selected_wrong_notes.get(prob['item_id'], False):
