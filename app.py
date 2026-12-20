@@ -809,9 +809,9 @@ def get_student_unit_accuracy_summary(student_name: str, days_limit: int = 30, d
                 if dedup_key in seen_keys:
                     continue
                 seen_keys.add(dedup_key)
-                m_a6 = _re.match(r"^(A\d{6})\d*$", pid_clean)
-                m_7 = _re.match(r"^(\d{7})\d*$", pid_clean)
-                m_6 = _re.match(r"^(\d{6})\d*$", pid_clean)
+                m_a6 = re.match(r"^(A\d{6})\d*$", pid_clean)
+                m_7 = re.match(r"^(\d{7})\d*$", pid_clean)
+                m_6 = re.match(r"^(\d{6})\d*$", pid_clean)
                 if m_a6:
                     u_code = m_a6.group(1)[:4]
                 elif m_7:
@@ -829,7 +829,7 @@ def get_student_unit_accuracy_summary(student_name: str, days_limit: int = 30, d
         if code == "미분류":
             return ("미분류", "미분류", "")
 
-        m = _re.match(r"^([A-Z]*)(\d+)$", code)
+        m = re.match(r"^([A-Z]*)(\d+)$", code)
         if m:
             prefix, num_part = m.group(1), m.group(2)
             unit_name = UNIT_NAME_MAP.get(code) or UNIT_NAME_MAP.get(num_part) or ""
@@ -2691,7 +2691,7 @@ def build_master_answer_img_url(full_code):
     if not code_s:
         return f"{base_url}/A114_ans_(001).png"
 
-    m = _re.match(r"^([A-Z0-9]+?)(\d{3})$", code_s)
+    m = re.match(r"^([A-Z0-9]+?)(\d{3})$", code_s)
     if m:
         u_part, num_3 = m.group(1), m.group(2)
         return f"{base_url}/{u_part}_ans_({num_3}).png"
@@ -4275,28 +4275,30 @@ if not st.session_state["teacher_authenticated"]:
                         if is_answer_only_mode:
                             _rows = []
                             def _to_circle_ans(val):
+                                import re
                                 t = str(val or '').strip()
                                 if not t or t == '-':
                                     return '-'
                                 circ = {'1': '①', '2': '②', '3': '③', '4': '④', '5': '⑤'}
                                 if t in circ.values():
                                     return t
-                                m = _re.fullmatch(r'([1-5])\s*번?', t)
+                                m = re.fullmatch(r'([1-5])\s*번?', t)
                                 if m:
                                     return circ[m.group(1)]
                                 return t
 
                             def _resolve_master_answer_img(code):
+                                import glob, pathlib, re
                                 import glob as _glob, pathlib as _pathlib, re as _re
                                 code = str(code or '').strip()
                                 if not code:
                                     return None
                                 dirs = [
-                                    _pathlib.Path(__file__).resolve().parent / 'master_answer',
+                                    pathlib.Path(__file__).resolve().parent / 'master_answer',
                                     pathlib.Path.cwd() / 'master_answer',
-                                    _pathlib.Path('master_answer'),
+                                    pathlib.Path('master_answer'),
                                 ]
-                                m = _re.match(r'^([A-Za-z0-9]+?)(\d{2,4})$', code)
+                                m = re.match(r'^([A-Za-z0-9]+?)(\d{2,4})$', code)
                                 names = []
                                 if m:
                                     u, n = m.group(1), int(m.group(2))
@@ -4310,12 +4312,12 @@ if not st.session_state["teacher_authenticated"]:
                                         if (d / nm).exists():
                                             return str(d / nm)
                                     for ext in ('png', 'jpg', 'jpeg', 'webp'):
-                                        hits = sorted(_glob.glob(str(d / '**' / f'*{code}*.{ext}'), recursive=True))
+                                        hits = sorted(glob.glob(str(d / '**' / f'*{code}*.{ext}'), recursive=True))
                                         if hits:
                                             return hits[0]
                                         if m:
                                             u, n = m.group(1), int(m.group(2))
-                                            hits = sorted(_glob.glob(str(d / '**' / f'{u}_ans_*({n})*.{ext}'), recursive=True))
+                                            hits = sorted(glob.glob(str(d / '**' / f'{u}_ans_*({n})*.{ext}'), recursive=True))
                                             if hits:
                                                 return hits[0]
                                 return None
