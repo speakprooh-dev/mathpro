@@ -4462,7 +4462,7 @@ if not st.session_state["teacher_authenticated"]:
                                     with st.expander(f"정답 이미지 ({len(_dedup_imgs)}개)", expanded=True):
                                         for _lbl, _b in _dedup_imgs:
                                             st.caption(_lbl)
-                                            st.image(_b, width=280)
+                                            st.image(_b, width=170)
                                     _codes = [x.get("full_code") for x in (display_prob_list or [])[:5]]
                                     _test_p = build_master_answer_img_url("A132227")
                                     _ma_cands = [pathlib.Path(__file__).resolve().parent / "master_answer", pathlib.Path.cwd() / "master_answer", pathlib.Path("master_answer")]
