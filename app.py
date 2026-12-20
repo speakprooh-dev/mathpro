@@ -5115,6 +5115,7 @@ if not st.session_state["teacher_authenticated"]:
                                 st.error(err_txt)
                                 print(err_txt)
                         
+                            st.session_state.pop(f"force_retest_{selected_session_id}", None)
                             st.session_state[f"submitted_{selected_session_id}"] = True
                             st.session_state[f"all_results_{selected_session_id}"] = all_results
                             st.session_state[f"correct_count_{selected_session_id}"] = correct_count
