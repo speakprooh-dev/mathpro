@@ -4929,7 +4929,7 @@ if not st.session_state["teacher_authenticated"]:
                                     st.markdown(
                                         "<div style='background-color: var(--secondary-background-color); border-left: 3px solid #0284C7; padding: 10px 12px; border-radius: 6px; font-size: 13px; color: #0284C7; margin-bottom: 10px;'>"
                                         "📝 <b>노트에 정답(풀이)을 적고 넘어가세요!</b><br>"
-                                        "최종 제출 후 정답 해설을 확인하면서 셀프 채점(O/X)을 진행하게 됩니다."
+                                        "정답 이미지를 확인한 뒤 아래에서 O 또는 X를 선택하세요."
                                         "</div>",
                                         unsafe_allow_html=True
                                     )
@@ -4938,7 +4938,19 @@ if not st.session_state["teacher_authenticated"]:
                                     if is_answer_only_mode:
                                         _ox_map = st.session_state.setdefault("direct_ox_map", {})
                                         _ox_key = f"{selected_session_id}_{p_key}"
-                                        _ox_pick = st.radio(f"{idx + 1}번 내 풀이 채점 (O/X)", ["미선택", "O", "X"], index=["미선택", "O", "X"].index(_ox_map.get(_ox_key, "미선택")), horizontal=True, key=f"direct_ox_{_ox_key}")
+                                        _ans_img = _resolve_master_answer_img(prob.get("full_code", ""))
+                                        if _ans_img:
+                                            _u = _ans_img[0] if isinstance(_ans_img, list) else _ans_img
+                                            try:
+                                                import urllib.request
+                                                _req = urllib.request.Request(_u, headers={"User-Agent": "Mozilla/5.0"})
+                                                with urllib.request.urlopen(_req, timeout=6) as _resp:
+                                                    st.image(_resp.read(), caption=f"{idx + 1}번 정답 이미지", width=280)
+                                            except Exception:
+                                                pass
+                                        _cur = _ox_map.get(_ox_key, "X")
+                                        if _cur not in ("O", "X"): _cur = "X"
+                                        _ox_pick = st.radio(f"{idx + 1}번 내 풀이 채점 (O/X)", ["O", "X"], index=["O", "X"].index(_cur), horizontal=True, key=f"direct_ox_{_ox_key}")
                                         _ox_map[_ox_key] = _ox_pick
                                 else:
                                     is_multiple_choice = detect_multiple_choice(ans_str, filename_str)
@@ -4955,20 +4967,44 @@ if not st.session_state["teacher_authenticated"]:
                                         user_ans = selected_choice.replace("번", "").strip() if selected_choice != "잘 모름" else ""
                                         form_self_check_flags[p_key] = False
                                     else:
-                                        sc_key = f"self_opt_{p_key}"
-                                        if sc_key not in st.session_state:
-                                            st.session_state[sc_key] = False
-
-                                        user_ans = st.text_input(
-                                            f"{idx + 1}번 정답 입력 (주관식 단답형):",
-                                            value="",
-                                            key=f"text_{p_key}",
-                                            placeholder="정답을 입력하세요 (식·서술형은 아래 셀프채점 옵션 체크)"
-                                        ).strip()
-                                        use_self_check = st.checkbox(
-                                            f"{idx + 1}번 셀프채점으로 풀기 (노트에 풀이 후 제출 뒤 직접 O/X 채점)",
-                                            key=sc_key
-                                        )
+                                        if is_answer_only_mode:
+                                            _ans_txt = ans_str.replace("@", "").replace("번", "").strip()
+                                            if _ans_txt and _ans_txt != "-":
+                                                st.markdown(f"✅ **{idx + 1}번 정답:** `{_ans_txt}`")
+                                            else:
+                                                _ans_img = _resolve_master_answer_img(prob.get("full_code", ""))
+                                                _u = _ans_img[0] if isinstance(_ans_img, list) and _ans_img else (_ans_img if isinstance(_ans_img, str) else build_master_answer_img_url(prob.get("full_code", "")))
+                                                try:
+                                                    import urllib.request
+                                                    _req = urllib.request.Request(_u, headers={"User-Agent": "Mozilla/5.0"})
+                                                    with urllib.request.urlopen(_req, timeout=6) as _resp:
+                                                        st.image(_resp.read(), caption=f"{idx + 1}번 정답 이미지", width=280)
+                                                except Exception:
+                                                    st.image(_u, caption=f"{idx + 1}번 정답 이미지", width=280)
+                                            _ox_map = st.session_state.setdefault("direct_ox_map", {})
+                                            _ox_key = f"{selected_session_id}_{p_key}"
+                                            _cur = _ox_map.get(_ox_key, "X")
+                                            if _cur not in ("O", "X"): _cur = "X"
+                                            _ox_pick = st.radio(f"{idx + 1}번 내 풀이 채점 (O/X)", ["O", "X"], index=["O", "X"].index(_cur), horizontal=True, key=f"direct_ox_{_ox_key}")
+                                            _ox_map[_ox_key] = _ox_pick
+                                            user_ans = f"{_ox_pick}(직접체크)"
+                                            use_self_check = True
+                                            form_self_check_flags[p_key] = True
+                                        else:
+                                            sc_key = f"self_opt_{p_key}"
+                                            if sc_key not in st.session_state:
+                                                st.session_state[sc_key] = False
+    
+                                            user_ans = st.text_input(
+                                                f"{idx + 1}번 정답 입력 (주관식 단답형):",
+                                                value="",
+                                                key=f"text_{p_key}",
+                                                placeholder="정답을 입력하세요 (식·서술형은 아래 셀프채점 옵션 체크)"
+                                            ).strip()
+                                            use_self_check = st.checkbox(
+                                                f"{idx + 1}번 셀프채점으로 풀기 (노트에 풀이 후 제출 뒤 직접 O/X 채점)",
+                                                key=sc_key
+                                            )
                                         form_self_check_flags[p_key] = bool(st.session_state.get(sc_key, use_self_check))
         
                                 form_answers[p_key] = user_ans
@@ -5001,10 +5037,10 @@ if not st.session_state["teacher_authenticated"]:
                                 is_user_self_check = form_self_check_flags.get(p_key, False)
                                 raw_u_ans = form_answers.get(p_key, "")
                         
-                                _d_ox = st.session_state.get("direct_ox_map", {}).get(f"{selected_session_id}_{p_key}", "미선택")
-                                if is_answer_only_mode and is_auto_self_check and _d_ox in ("O", "X"):
+                                _d_ox = st.session_state.get("direct_ox_map", {}).get(f"{selected_session_id}_{p_key}", "X")
+                                if is_answer_only_mode and (is_auto_self_check or is_user_self_check or not is_multiple_choice) and _d_ox in ("O", "X"):
                                     is_correct = 1 if _d_ox == "O" else 0
-                                    real_ans = "-"
+                                    real_ans = "-" if is_auto_self_check else (ans_str.replace("@", "").replace("번", "").strip() or "-")
                                     u_ans = f"{_d_ox}(직접체크)"
                                 elif is_auto_self_check:
                                     is_correct = 0
