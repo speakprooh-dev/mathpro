@@ -4308,7 +4308,7 @@ if not st.session_state["teacher_authenticated"]:
                                     return circ[m.group(1)]
                                 return t
 
-                            def build_master_answer_img_url(code):
+                            def _resolve_local_master_answer_path(code):
                                 code_s = str(code or "").strip().upper()
                                 if not code_s:
                                     return None
