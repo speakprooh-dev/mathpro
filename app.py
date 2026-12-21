@@ -9043,7 +9043,7 @@ unsafe_allow_html=True
 
                                 _d_ox = st.session_state.get("direct_ox_map", {}).get(f"{selected_session_id}_{p_key}", "X")
 
-                                if is_answer_only_mode and (is_auto_self_check or is_user_self_check or not is_multiple_choice) and _d_ox in ("O", "X"):
+                                if is_answer_only_mode and (is_auto_self_check or is_user_self_check or (not is_multiple_choice and not str(raw_u_ans).strip())) and _d_ox in ("O", "X"):
 
                                     is_correct = 1 if _d_ox == "O" else 0
 
