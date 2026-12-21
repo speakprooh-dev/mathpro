@@ -9059,7 +9059,7 @@ unsafe_allow_html=True
 
                                     u_ans = "셀프채점시대기"
 
-                                elif is_user_self_check:
+                                elif is_user_self_check and (ans_str in ("", "-") or str(raw_u_ans).strip() in ("", "O(직접체크)", "X(직접체크)", "셀프채점시대기")):
 
                                     is_correct = 0
 
