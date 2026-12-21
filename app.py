@@ -4422,6 +4422,44 @@ if not st.session_state["teacher_authenticated"]:
                                     _trs.append("<tr>" + _tds + "</tr>")
                                 st.markdown(f"<div style=\"max-height:420px;overflow-y:auto;border:1px solid #e5e7eb;border-radius:8px;\"><table style=\"width:100%;border-collapse:collapse;font-size:14px;\"><thead><tr>{_ths}</tr></thead><tbody>{''.join(_trs)}</tbody></table></div>", unsafe_allow_html=True)
                                 # [AUTO_ANS_ONLY_WRONG_CHK]
+                                with st.expander("오답노트에 반영할 문제 선택 (모바일 간편형)", expanded=True):
+                                    _seen, _opts, _def_x = set(), [], []
+                                    _by_code = {str(pr.get("full_code","")): pr for pr in prob_list if str(pr.get("full_code",""))}
+                                    for _ri, _row in enumerate(_rows):
+                                        _rc, _ro, _rr = str(_row.get("코드","")), str(_row.get("문항",f"{_ri+1}번")), str(_row.get("결과",""))
+                                        if (_ro, _rc) in _seen: continue
+                                        _seen.add((_ro, _rc)); _lbl = f"{_ro} ({_rc}) [{_rr}]"; _opts.append(_lbl)
+                                        if _rr.startswith("X"): _def_x.append(_lbl)
+                                    _mk = f"ans_only_ms_{sess_id}"
+                                    if _mk not in st.session_state: st.session_state[_mk] = _def_x
+                                    else: st.session_state[_mk] = [x for x in st.session_state[_mk] if x in _opts]
+                                    _c1, _c2 = st.columns(2)
+                                    if _c1.button("오답(X)만 선택", key=f"btn_sel_x_{sess_id}", use_container_width=True): st.session_state[_mk] = _def_x; st.rerun()
+                                    if _c2.button("선택 해제", key=f"btn_clr_x_{sess_id}", use_container_width=True): st.session_state[_mk] = []; st.rerun()
+                                    _picked = st.multiselect("반영할 문항", options=_opts, key=_mk)
+                                    if st.button("체크한 문제 오답노트에 반영", type="primary", use_container_width=True, key=f"btn_ans_only_wrong_submit_{sess_id}"):
+                                        _probs, _seen_ids = [], set()
+                                        for _lbl in _picked:
+                                            _pr = _by_code.get(_lbl.split("(")[-1].split(")")[0].strip())
+                                            if _pr and _pr.get("item_id") not in _seen_ids: _seen_ids.add(_pr.get("item_id")); _probs.append(_pr)
+                                        if not _probs: st.warning("오답노트에 담을 문제를 먼저 선택해 주세요.")
+                                        else:
+                                            try:
+                                                _u_map, _ids = {}, []
+                                                for _pr in _probs:
+                                                    _ids.append(_pr["item_id"])
+                                                    if _pr.get("unit_code") != "TEST": _u_map.setdefault(_pr["unit_code"], set()).add(int(_pr["prob_num"]))
+                                                for _u, _ns in _u_map.items():
+                                                    _mg = parse_numbers(get_student_wrong_entry(s_name, _u)) | _ns
+                                                    save_student_wrong_entry(s_name, _u, ", ".join(map(str, sorted(_mg))), target_nums_to_log=_ns)
+                                                for _iid in _ids:
+                                                    q(c_test, "UPDATE online_test_items SET wrong_noted = 1 WHERE id = ?", (_iid,))
+                                                    st.session_state[f"item_saved_{sess_id}_{_iid}"] = True
+                                                conn_test.commit()
+                                                for _pc in st.session_state.get(f"cached_items_form_{sess_id}", []):
+                                                    if _pc.get("item_id") in _ids: _pc["wrong_noted"] = True
+                                                st.success(f"{len(_ids)}문항을 오답노트에 반영했습니다!"); st.rerun()
+                                            except Exception as _e: st.error(f"오답노트 저장 중 오류 발생: {_e}")
                                 with st.expander("\U0001f4cc 오답노트에 반영할 문제 선택 (체크 후 제출)", expanded=True):
                                     _prob_by_code = {str(pr.get("full_code", "")): pr for pr in prob_list}
                                     _chk_cols = st.columns(6)
