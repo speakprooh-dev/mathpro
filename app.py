@@ -4097,11 +4097,12 @@ if not st.session_state["teacher_authenticated"]:
 
                         only_wrong_key = f"only_wrong_filter_{sess_id}"
                         if wrong_cnt > 0:
-                            only_wrong_mode = st.toggle(
-                                f"🎯 틀린 문제만 모아 보기 ({wrong_cnt}문항)",
-                                value=st.session_state.get(only_wrong_key, True),
-                                key=only_wrong_key
-                            )
+                            only_wrong_mode = False
+                            # only_wrong_mode = st.toggle(
+                            # f"🎯 틀린 문제만 모아 보기 ({wrong_cnt}문항)",
+                            # value=st.session_state.get(only_wrong_key, True),
+                            # key=only_wrong_key
+                            # )
                         else:
                             only_wrong_mode = False
                             st.success("👏 이번 테스트는 틀린 문제가 없어요! 전체 결과를 확인해 보세요.")
@@ -4289,9 +4290,9 @@ if not st.session_state["teacher_authenticated"]:
                                             key=f"wrong_chk_{sess_id}_{prob['item_id']}"
                                         )
 
-                        if st.button("📥 선택한 문제들을 오답노트에 등록하기", type="primary", use_container_width=True, key=f"btn_save_wrong_{sess_id}"):
-                            manual_wrong_units = {}
-                            current_checked_item_ids = []
+                        # if st.button("📥 선택한 문제들을 오답노트에 등록하기", type="primary", use_container_width=True, key=f"btn_save_wrong_{sess_id}"):
+                        # manual_wrong_units = {}
+                        # current_checked_item_ids = []
 
                         if is_answer_only_mode:
                             _rows = []
