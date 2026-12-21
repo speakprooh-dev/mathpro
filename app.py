@@ -26,41 +26,41 @@ st.set_page_config(page_title="MathPro 학생 맞춤 학습 로드맵", page_ico
 
 st.markdown(
 
-    """
+"""
 
-    <style>
+<style>
 
-    table th {
+table th {
 
-        background-color: #1f2937 !important;
+background-color: #1f2937 !important;
 
-        color: #f9fafb !important;
+color: #f9fafb !important;
 
-        border-color: #374151 !important;
+border-color: #374151 !important;
 
-    }
+}
 
-    table td {
+table td {
 
-        color: inherit !important;
+color: inherit !important;
 
-        border-color: #374151 !important;
+border-color: #374151 !important;
 
-    }
+}
 
-    [data-testid="stDataFrame"] [role="columnheader"] {
+[data-testid="stDataFrame"] [role="columnheader"] {
 
-        background-color: #1f2937 !important;
+background-color: #1f2937 !important;
 
-        color: #f9fafb !important;
+color: #f9fafb !important;
 
-    }
+}
 
-    </style>
+</style>
 
-    """,
+""",
 
-    unsafe_allow_html=True,
+unsafe_allow_html=True,
 
 )
 
@@ -74,9 +74,9 @@ st.markdown("""
 
 html, body, [data-testid="stAppViewContainer"], .main, .block-container {
 
-    max-width: 100vw !important;
+max-width: 100vw !important;
 
-    overflow-x: hidden !important;
+overflow-x: hidden !important;
 
 }
 
@@ -84,21 +84,21 @@ html, body, [data-testid="stAppViewContainer"], .main, .block-container {
 
 div[data-testid="stVerticalBlock"] > div[data-testid="stVerticalBlock"] > div[data-testid="stContainer"] {
 
-    border: 4px solid rgba(56, 189, 248, 0.8) !important;
+border: 4px solid rgba(56, 189, 248, 0.8) !important;
 
-    background-color: rgba(30, 35, 45, 0.95) !important;
+background-color: rgba(30, 35, 45, 0.95) !important;
 
-    border-radius: 16px !important;
+border-radius: 16px !important;
 
-    padding: 18px !important;
+padding: 18px !important;
 
-    margin-bottom: 16px !important;
+margin-bottom: 16px !important;
 
-    box-shadow: 0 6px 16px rgba(0, 0, 0, 0.5) !important;
+box-shadow: 0 6px 16px rgba(0, 0, 0, 0.5) !important;
 
-    max-width: 100% !important;
+max-width: 100% !important;
 
-    box-sizing: border-box !important;
+box-sizing: border-box !important;
 
 }
 
@@ -106,49 +106,49 @@ div[data-testid="stVerticalBlock"] > div[data-testid="stVerticalBlock"] > div[da
 
 div[data-testid="stHorizontalBlock"] {
 
-    align-items: center !important;
+align-items: center !important;
 
-    gap: 6px !important;
+gap: 6px !important;
 
-    max-width: 100% !important;
+max-width: 100% !important;
 
 }
 
 div[data-testid="stCheckbox"] {
 
-    display: flex !important;
+display: flex !important;
 
-    align-items: center !important;
+align-items: center !important;
 
-    margin-top: -4px !important;
+margin-top: -4px !important;
 
-    margin-bottom: -4px !important;
+margin-bottom: -4px !important;
 
-    max-width: 100% !important;
+max-width: 100% !important;
 
 }
 
 div[data-testid="stCheckbox"] label {
 
-    display: flex !important;
+display: flex !important;
 
-    align-items: center !important;
+align-items: center !important;
 
-    width: 100% !important;
+width: 100% !important;
 
-    max-width: 100% !important;
+max-width: 100% !important;
 
 }
 
 div[data-testid="stCheckbox"] label p {
 
-    white-space: nowrap !important;
+white-space: nowrap !important;
 
-    overflow: hidden !important;
+overflow: hidden !important;
 
-    text-overflow: ellipsis !important;
+text-overflow: ellipsis !important;
 
-    font-size: 13px !important;
+font-size: 13px !important;
 
 }
 
@@ -156,51 +156,51 @@ div[data-testid="stCheckbox"] label p {
 
 @media (max-width: 640px) {
 
-    .block-container {
+.block-container {
 
-        padding-left: 10px !important;
+padding-left: 10px !important;
 
-        padding-right: 10px !important;
+padding-right: 10px !important;
 
-    }
+}
 
-    div[data-testid="stVerticalBlock"] > div[data-testid="stVerticalBlock"] > div[data-testid="stContainer"] {
+div[data-testid="stVerticalBlock"] > div[data-testid="stVerticalBlock"] > div[data-testid="stContainer"] {
 
-        padding: 12px 10px !important;
+padding: 12px 10px !important;
 
-    }
+}
 
-    div[data-testid="stHorizontalBlock"] {
+div[data-testid="stHorizontalBlock"] {
 
-        flex-direction: row !important;
+flex-direction: row !important;
 
-        flex-wrap: wrap !important;
+flex-wrap: wrap !important;
 
-        align-items: center !important;
+align-items: center !important;
 
-        gap: 6px !important;
+gap: 6px !important;
 
-    }
+}
 
-    div[data-testid="stHorizontalBlock"] > div[data-testid="column"] {
+div[data-testid="stHorizontalBlock"] > div[data-testid="column"] {
 
-        flex: 1 1 auto !important;
+flex: 1 1 auto !important;
 
-        min-width: 0 !important;
+min-width: 0 !important;
 
-        max-width: 100% !important;
+max-width: 100% !important;
 
-    }
+}
 
-    /* 주간 이동 버튼(이전 주 / 이번 주 / 다음 주) 모바일 컴팩트화 */
+/* 주간 이동 버튼(이전 주 / 이번 주 / 다음 주) 모바일 컴팩트화 */
 
-    div[data-testid="stHorizontalBlock"] > div[data-testid="column"] button p {
+div[data-testid="stHorizontalBlock"] > div[data-testid="column"] button p {
 
-        font-size: 12px !important;
+font-size: 12px !important;
 
-        white-space: nowrap !important;
+white-space: nowrap !important;
 
-    }
+}
 
 }
 
@@ -208,37 +208,37 @@ div[data-testid="stCheckbox"] label p {
 
 @media (min-width: 641px) {
 
-    div[data-testid="stImage"] img {
+div[data-testid="stImage"] img {
 
-        max-width: 480px !important;
+max-width: 480px !important;
 
-        max-height: 320px !important;
+max-height: 320px !important;
 
-        width: auto !important;
+width: auto !important;
 
-        height: auto !important;
+height: auto !important;
 
-        object-fit: contain !important;
+object-fit: contain !important;
 
-        border-radius: 8px !important;
+border-radius: 8px !important;
 
-    }
+}
 
 }
 
 @media (max-width: 640px) {
 
-    div[data-testid="stForm"] div[data-testid="stImage"] img {
+div[data-testid="stForm"] div[data-testid="stImage"] img {
 
-        max-width: 100% !important;
+max-width: 100% !important;
 
-        max-height: none !important;
+max-height: none !important;
 
-        width: auto !important;
+width: auto !important;
 
-        height: auto !important;
+height: auto !important;
 
-    }
+}
 
 }
 
@@ -246,37 +246,37 @@ div[data-testid="stCheckbox"] label p {
 
 div.stButton > button {
 
-    display: block !important;
+display: block !important;
 
-    text-align: left !important;
+text-align: left !important;
 
-    justify-content: flex-start !important;
+justify-content: flex-start !important;
 
-    align-items: center !important;
+align-items: center !important;
 
-    text-align-last: left !important;
+text-align-last: left !important;
 
 }
 
 div.stButton > button > div {
 
-    display: flex !important;
+display: flex !important;
 
-    align-items: center !important;
+align-items: center !important;
 
-    justify-content: flex-start !important;
+justify-content: flex-start !important;
 
-    text-align: left !important;
+text-align: left !important;
 
-    width: 100% !important;
+width: 100% !important;
 
 }
 
 div.stButton > button > div > p {
 
-    text-align: left !important;
+text-align: left !important;
 
-    width: 100% !important;
+width: 100% !important;
 
 }
 
@@ -5068,15 +5068,11 @@ def render_teacher_process_summary(prob_list, res_list, sess_id, s_name):
 
     st.markdown(f"""
 
-    <div style="background-color: var(--secondary-background-color); border: 1px solid #374151; padding: 12px 14px; border-radius: 10px; margin: 8px 0;">
+<div style="background-color: var(--secondary-background-color); border: 1px solid #374151; padding: 12px 14px; border-radius: 10px; margin: 8px 0;"><div style="font-size: 14px; font-weight: bold; margin-bottom: 6px;">
 
-        <div style="font-size: 14px; font-weight: bold; margin-bottom: 6px;">
+👩‍🏫 {s_name} — 채점·정정·다시풀기 한눈에 보기
 
-            👩‍🏫 {s_name} — 채점·정정·다시풀기 한눈에 보기
-
-        </div>
-
-        <div style="font-size: 13px; line-height: 1.65;">
+</div><div style="font-size: 13px; line-height: 1.65;">
 
 - <b>최초 오답 ({len(init_wrong)}문항):</b> {", ".join(f"{n}번" for n in init_wrong) if init_wrong else "없음"}<br>
 
@@ -5088,11 +5084,9 @@ def render_teacher_process_summary(prob_list, res_list, sess_id, s_name):
 
 - <span style="color:#F59E0B;"><b>오답노트 등록 ({len(noted_orders)}문항):</b></span> {noted_txt}
 
-        </div>
+</div></div>
 
-    </div>
-
-    """, unsafe_allow_html=True)
+""", unsafe_allow_html=True)
 
 def render_clipboard_copy_button(copy_text, key_suffix="default", btn_label="📋 전체복사"):
 
@@ -5220,21 +5214,17 @@ if os.path.exists("mathpro_logo.png"):
 
 st.markdown(
 
-    """
+"""
 
-    <div style="text-align: center; margin-top: 10px; margin-bottom: 5px;">
+<div style="text-align: center; margin-top: 10px; margin-bottom: 5px;"><h2 style="font-size: 22px; font-weight: 700; color: #FFFFFF; letter-spacing: -0.5px; line-height: 1.4;">
 
-        <h2 style="font-size: 22px; font-weight: 700; color: #FFFFFF; letter-spacing: -0.5px; line-height: 1.4;">
+고등 수학 1등급을 향한 완벽한 여정
 
-            고등 수학 1등급을 향한 완벽한 여정
+</h2></div>
 
-        </h2>
+""",
 
-    </div>
-
-    """,
-
-    unsafe_allow_html=True
+unsafe_allow_html=True
 
 )
 
@@ -6186,91 +6176,91 @@ if not st.session_state["teacher_authenticated"]:
 
                     st.markdown(
 
-                        """
+"""
 
-                        <style>
+<style>
 
-                        div[data-testid="stHorizontalBlock"]:has(div[class*="st-key-btn_prev_wk_"]) {
+div[data-testid="stHorizontalBlock"]:has(div[class*="st-key-btn_prev_wk_"]) {
 
-                            display: flex !important;
+display: flex !important;
 
-                            flex-direction: row !important;
+flex-direction: row !important;
 
-                            flex-wrap: nowrap !important;
+flex-wrap: nowrap !important;
 
-                            align-items: center !important;
+align-items: center !important;
 
-                            justify-content: space-between !important;
+justify-content: space-between !important;
 
-                            gap: 6px !important;
+gap: 6px !important;
 
-                            width: 100% !important;
+width: 100% !important;
 
-                        }
+}
 
-                        div[data-testid="stHorizontalBlock"]:has(div[class*="st-key-btn_prev_wk_"]) > div[data-testid="stColumn"],
+div[data-testid="stHorizontalBlock"]:has(div[class*="st-key-btn_prev_wk_"]) > div[data-testid="stColumn"],
 
-                        div[data-testid="stHorizontalBlock"]:has(div[class*="st-key-btn_prev_wk_"]) > div[data-testid="column"] {
+div[data-testid="stHorizontalBlock"]:has(div[class*="st-key-btn_prev_wk_"]) > div[data-testid="column"] {
 
-                            flex: 0 0 calc((100% - 12px) / 3) !important;
+flex: 0 0 calc((100% - 12px) / 3) !important;
 
-                            width: calc((100% - 12px) / 3) !important;
+width: calc((100% - 12px) / 3) !important;
 
-                            min-width: 0 !important;
+min-width: 0 !important;
 
-                            max-width: calc((100% - 12px) / 3) !important;
+max-width: calc((100% - 12px) / 3) !important;
 
-                        }
+}
 
-                        div[data-testid="stHorizontalBlock"]:has(div[class*="st-key-btn_prev_wk_"]) button {
+div[data-testid="stHorizontalBlock"]:has(div[class*="st-key-btn_prev_wk_"]) button {
 
-                            min-height: 30px !important;
+min-height: 30px !important;
 
-                            height: 30px !important;
+height: 30px !important;
 
-                            padding: 2px 4px !important;
+padding: 2px 4px !important;
 
-                            border-radius: 6px !important;
+border-radius: 6px !important;
 
-                            width: 100% !important;
+width: 100% !important;
 
-                            min-width: 0 !important;
+min-width: 0 !important;
 
-                        }
+}
 
-                        div[data-testid="stHorizontalBlock"]:has(div[class*="st-key-btn_prev_wk_"]) button > div {
+div[data-testid="stHorizontalBlock"]:has(div[class*="st-key-btn_prev_wk_"]) button > div {
 
-                            display: flex !important;
+display: flex !important;
 
-                            justify-content: center !important;
+justify-content: center !important;
 
-                            align-items: center !important;
+align-items: center !important;
 
-                            width: 100% !important;
+width: 100% !important;
 
-                        }
+}
 
-                        div[data-testid="stHorizontalBlock"]:has(div[class*="st-key-btn_prev_wk_"]) button p {
+div[data-testid="stHorizontalBlock"]:has(div[class*="st-key-btn_prev_wk_"]) button p {
 
-                            font-size: 11px !important;
+font-size: 11px !important;
 
-                            line-height: 1.15 !important;
+line-height: 1.15 !important;
 
-                            white-space: nowrap !important;
+white-space: nowrap !important;
 
-                            text-align: center !important;
+text-align: center !important;
 
-                            width: auto !important;
+width: auto !important;
 
-                        }
+}
 
-                        </style>
+</style>
 
-                        """,
+""",
 
-                        unsafe_allow_html=True
+unsafe_allow_html=True
 
-                    )
+)
 
                     col_nav1, col_nav2, col_nav3 = st.columns([1.15, 0.85, 1.15], gap="small")
 
@@ -6310,49 +6300,49 @@ if not st.session_state["teacher_authenticated"]:
 
                     st.markdown(
 
-                        """
+"""
 
-                        <style>
+<style>
 
-                        /* 주간 루틴 세로 1열 리스트 컴팩트 스타일 */
+/* 주간 루틴 세로 1열 리스트 컴팩트 스타일 */
 
-                        .weekly-vertical-list div[data-testid="stCheckbox"] {
+.weekly-vertical-list div[data-testid="stCheckbox"] {
 
-                            margin-top: 2px !important;
+margin-top: 2px !important;
 
-                            margin-bottom: 2px !important;
+margin-bottom: 2px !important;
 
-                            padding: 2px 4px !important;
+padding: 2px 4px !important;
 
-                        }
+}
 
-                        .weekly-vertical-list div[data-testid="stCheckbox"] label {
+.weekly-vertical-list div[data-testid="stCheckbox"] label {
 
-                            width: 100% !important;
+width: 100% !important;
 
-                            gap: 8px !important;
+gap: 8px !important;
 
-                        }
+}
 
-                        .weekly-vertical-list div[data-testid="stCheckbox"] label p {
+.weekly-vertical-list div[data-testid="stCheckbox"] label p {
 
-                            font-size: 13px !important;
+font-size: 13px !important;
 
-                            white-space: normal !important;
+white-space: normal !important;
 
-                            overflow: visible !important;
+overflow: visible !important;
 
-                            text-overflow: clip !important;
+text-overflow: clip !important;
 
-                        }
+}
 
-                        </style>
+</style>
 
-                        """,
+""",
 
-                        unsafe_allow_html=True
+unsafe_allow_html=True
 
-                    )
+)
 
                     for r_id, r_title, a_days in daily_routines_list:
 
@@ -7324,25 +7314,15 @@ if not st.session_state["teacher_authenticated"]:
 
                         st.markdown(f"""
 
-                        <div style="background-color: var(--secondary-background-color); border: 2px solid #0284C7; padding: 18px; border-radius: 12px; text-align: center; margin-bottom: 16px;">
+<div style="background-color: var(--secondary-background-color); border: 2px solid #0284C7; padding: 18px; border-radius: 12px; text-align: center; margin-bottom: 16px;"><h3 style="color: #0284C7; margin: 0 0 8px 0;">🎉 과제 제출 및 자동 채점 완료!</h3><p style="font-size: 16px; font-weight: bold; margin: 0;">
 
-                            <h3 style="color: #0284C7; margin: 0 0 8px 0;">🎉 과제 제출 및 자동 채점 완료!</h3>
+총 {len(prob_list)}문항 중 <span style="color: #10B981;">{correct_cnt}문항 정답</span> · <span style="color: #EF4444;">{wrong_cnt}문항 오답</span></p><p style="font-size: 13px; color: #F59E0B; font-weight: bold; margin-top: 8px; margin-bottom: 0;">
 
-                            <p style="font-size: 16px; font-weight: bold; margin: 0;">
+🔁 틀린 문제 재풀이: {reolved_done_cnt} / {wrong_cnt}문항 완료
 
-                                총 {len(prob_list)}문항 중 <span style="color: #10B981;">{correct_cnt}문항 정답</span> · <span style="color: #EF4444;">{wrong_cnt}문항 오답</span>
+</p></div>
 
-                            </p>
-
-                            <p style="font-size: 13px; color: #F59E0B; font-weight: bold; margin-top: 8px; margin-bottom: 0;">
-
-                                🔁 틀린 문제 재풀이: {reolved_done_cnt} / {wrong_cnt}문항 완료
-
-                            </p>
-
-                        </div>
-
-                        """, unsafe_allow_html=True)
+""", unsafe_allow_html=True)
 
                         if "master_dir_input" not in st.session_state:
 
@@ -8446,25 +8426,17 @@ if not st.session_state["teacher_authenticated"]:
 
                             st.markdown("""
 
-                            <div style="background-color: var(--secondary-background-color); border: 2px solid #38BDF8; padding: 14px 16px; border-radius: 12px; margin-bottom: 14px;">
+<div style="background-color: var(--secondary-background-color); border: 2px solid #38BDF8; padding: 14px 16px; border-radius: 12px; margin-bottom: 14px;"><h3 style="color: #38BDF8; margin: 0 0 6px 0;">⚡ 다시풀기 전 빠른 확인 (O/X 체크)</h3><p style="font-size: 13.5px; margin: 0 0 4px 0;">
 
-                                <h3 style="color: #38BDF8; margin: 0 0 6px 0;">⚡ 다시풀기 전 빠른 확인 (O/X 체크)</h3>
+1. <b>표기·띄어쓰기 차이로 맞았거나 서술형을 맞힌 경우</b>만 <b>⭕ 정답 (O)</b>을 눌러주세요.
 
-                                <p style="font-size: 13.5px; margin: 0 0 4px 0;">
+</p><p style="font-size: 13.5px; margin: 0; color: #9CA3AF;">
 
-                                    1. <b>표기·띄어쓰기 차이로 맞았거나 서술형을 맞힌 경우</b>만 <b>⭕ 정답 (O)</b>을 눌러주세요.
+2. 진짜 틀린 문제나 미입력 문항은 <b>❌ 오답 (X)</b> 그대로 두고, 아래 버튼으로 <b>다시풀기</b>를 진행합니다.
 
-                                </p>
+</p></div>
 
-                                <p style="font-size: 13.5px; margin: 0; color: #9CA3AF;">
-
-                                    2. 진짜 틀린 문제나 미입력 문항은 <b>❌ 오답 (X)</b> 그대로 두고, 아래 버튼으로 <b>다시풀기</b>를 진행합니다.
-
-                                </p>
-
-                            </div>
-
-                            """, unsafe_allow_html=True)
+""", unsafe_allow_html=True)
 
                             for idx_q, q_prob in enumerate(quick_check_targets, start=1):
 
@@ -8582,31 +8554,19 @@ if not st.session_state["teacher_authenticated"]:
 
                             st.markdown(f"""
 
-                            <div style="background-color: var(--secondary-background-color); border: 2px solid #F59E0B; padding: 14px 16px; border-radius: 12px; margin-bottom: 12px;">
+<div style="background-color: var(--secondary-background-color); border: 2px solid #F59E0B; padding: 14px 16px; border-radius: 12px; margin-bottom: 12px;"><div style="font-size: 12px; font-weight: bold; color: #F59E0B; margin-bottom: 4px;">
 
-                                <div style="font-size: 12px; font-weight: bold; color: #F59E0B; margin-bottom: 4px;">
+🔁 [2단계: 오답 다시풀기] 첫 화면으로 돌아간 게 아니에요!
 
-                                    🔁 [2단계: 오답 다시풀기] 첫 화면으로 돌아간 게 아니에요!
+</div><h3 style="margin: 0 0 6px 0; font-size: 18px;">틀린 문제만 골라 다시 풀기 ({len(wrong_items_for_retry)}문항)</h3><p style="font-size: 13px; margin: 0 0 6px 0; color: #D1D5DB;">
 
-                                </div>
+방금 틀린 <b>{wrong_nums_badge}</b>를 노트에 다시 풀어보고 답을 적어주세요.
 
-                                <h3 style="margin: 0 0 6px 0; font-size: 18px;">틀린 문제만 골라 다시 풀기 ({len(wrong_items_for_retry)}문항)</h3>
+</p><p style="font-size: 12.5px; margin: 0; color: #FBBF24;">
 
-                                <p style="font-size: 13px; margin: 0 0 6px 0; color: #D1D5DB;">
+입력 완료: <b>{attempted_retry_cnt} / {len(wrong_items_for_retry)}문항</b></p></div>
 
-                                    방금 틀린 <b>{wrong_nums_badge}</b>를 노트에 다시 풀어보고 답을 적어주세요.
-
-                                </p>
-
-                                <p style="font-size: 12.5px; margin: 0; color: #FBBF24;">
-
-                                    입력 완료: <b>{attempted_retry_cnt} / {len(wrong_items_for_retry)}문항</b>
-
-                                </p>
-
-                            </div>
-
-                            """, unsafe_allow_html=True)
+""", unsafe_allow_html=True)
 
                             choice_options = ["1번", "2번", "3번", "4번", "5번", "잘 모름"]
 
@@ -8750,13 +8710,11 @@ if not st.session_state["teacher_authenticated"]:
 
                                 st.markdown(f"""
 
-                                <div style="background-color: rgba(16, 185, 129, 0.08); border: 1px solid #10B981; padding: 12px 14px; border-radius: 10px; margin-bottom: 12px; font-size: 13.5px;">
+<div style="background-color: rgba(16, 185, 129, 0.08); border: 1px solid #10B981; padding: 12px 14px; border-radius: 10px; margin-bottom: 12px; font-size: 13.5px;">
 
-                                    🎯 <b>재풀이 채점 결과:</b> 다시 풀어본 문항 중 <b style="color:#10B981;">{re_ok}문항 정답</b> · <b style="color:#EF4444;">{re_fail}문항 재오답</b>
+🎯 <b>재풀이 채점 결과:</b> 다시 풀어본 문항 중 <b style="color:#10B981;">{re_ok}문항 정답</b> · <b style="color:#EF4444;">{re_fail}문항 재오답</b></div>
 
-                                </div>
-
-                                """, unsafe_allow_html=True)
+""", unsafe_allow_html=True)
 
                             render_problem_review_list(prob_list, res_list, sess_id, s_name, s_title)
 
@@ -10176,25 +10134,21 @@ else:
 
                     st.markdown(
 
-                        f"""
+f"""
 
-                        <div style="font-size: 14px; font-weight: bold; margin-bottom: 6px;">📈 현재 검색 조건 통계 요약</div>
+<div style="font-size: 14px; font-weight: bold; margin-bottom: 6px;">📈 현재 검색 조건 통계 요약</div><div style="font-size: 13px; margin-bottom: 8px;">
 
-                        <div style="font-size: 13px; margin-bottom: 8px;">
+🚨 해설 링크 누락(빨간색): <b style="color: #EF4444;">{search_missing_total}개</b> &nbsp;|&nbsp; 
 
-                            🚨 해설 링크 누락(빨간색): <b style="color: #EF4444;">{search_missing_total}개</b> &nbsp;|&nbsp; 
+🔁 반복 오답(2회↑): <b style="color: #F59E0B;">{repeat_item_total}건</b> &nbsp;|&nbsp; 
 
-                            🔁 반복 오답(2회↑): <b style="color: #F59E0B;">{repeat_item_total}건</b> &nbsp;|&nbsp; 
+📚 전체 오답 문제: <b style="color: #0284C7;">{total_sum_all}개</b></div>
 
-                            📚 전체 오답 문제: <b style="color: #0284C7;">{total_sum_all}개</b>
+""",
 
-                        </div>
+unsafe_allow_html=True
 
-                        """,
-
-                        unsafe_allow_html=True
-
-                    )
+)
 
                     if summary_student_counts:
 
@@ -11405,4 +11359,3 @@ else:
         else:
 
             st.info("아직 제출된 온라인 테스트 내역이 없습니다.")
-
