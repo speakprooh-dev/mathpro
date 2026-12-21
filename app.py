@@ -4421,6 +4421,41 @@ if not st.session_state["teacher_authenticated"]:
                                     _tds = "".join(f"<td style=\"padding:8px;border-bottom:1px solid #eee;\">" + _html.escape(str(_row.get(c, "-"))) + "</td>" for c in _cols)
                                     _trs.append("<tr>" + _tds + "</tr>")
                                 st.markdown(f"<div style=\"max-height:420px;overflow-y:auto;border:1px solid #e5e7eb;border-radius:8px;\"><table style=\"width:100%;border-collapse:collapse;font-size:14px;\"><thead><tr>{_ths}</tr></thead><tbody>{''.join(_trs)}</tbody></table></div>", unsafe_allow_html=True)
+                                # [AUTO_ANS_ONLY_WRONG_CHK]
+                                with st.expander("\U0001f4cc 오답노트에 반영할 문제 선택 (체크 후 제출)", expanded=True):
+                                    _prob_by_code = {str(pr.get("full_code", "")): pr for pr in prob_list}
+                                    _chk_cols = st.columns(6)
+                                    _picked_probs = []
+                                    for _ri, _row in enumerate(_rows):
+                                        _rcode = str(_row.get("코드", ""))
+                                        _rord = str(_row.get("문항", f"{_ri+1}번"))
+                                        _rres = str(_row.get("결과", ""))
+                                        _def_chk = _rres.startswith("X")
+                                        with _chk_cols[_ri % 6]:
+                                            _is_chk = st.checkbox(f"{_rord} ({_rres})", value=_def_chk, key=f"ans_only_chk_{sess_id}_{_ri}_{_rcode}")
+                                        if _is_chk:
+                                            _pr = _prob_by_code.get(_rcode)
+                                            if _pr is not None: _picked_probs.append(_pr)
+                                    if st.button("\U0001f4e5 체크한 문제 오답노트에 반영", type="primary", use_container_width=True, key=f"btn_ans_only_wrong_submit_{sess_id}"):
+                                        if not _picked_probs: st.warning("오답노트에 담을 문제를 먼저 선택해 주세요.")
+                                        else:
+                                            try:
+                                                _u_map, _ids = {}, []
+                                                for _pr in _picked_probs:
+                                                    _ids.append(_pr["item_id"])
+                                                    if _pr.get("unit_code") != "TEST": _u_map.setdefault(_pr["unit_code"], set()).add(int(_pr["prob_num"]))
+                                                for _u_code, _num_set in _u_map.items():
+                                                    _merged = parse_numbers(get_student_wrong_entry(s_name, _u_code)) | _num_set
+                                                    save_student_wrong_entry(s_name, _u_code, ", ".join(map(str, sorted(_merged))), target_nums_to_log=_num_set)
+                                                for _iid in _ids:
+                                                    q(c_test, "UPDATE online_test_items SET wrong_noted = 1 WHERE id = ?", (_iid,))
+                                                    st.session_state[f"item_saved_{sess_id}_{_iid}"] = True
+                                                conn_test.commit()
+                                                for _pc in st.session_state.get(f"cached_items_form_{sess_id}", []):
+                                                    if _pc.get("item_id") in _ids: _pc["wrong_noted"] = True
+                                                st.success(f"\u2728 {len(_ids)}문항을 오답노트에 반영했습니다!")
+                                                st.rerun()
+                                            except Exception as _e: st.error(f"\u26a0\ufe0f 오답노트 저장 중 오류 발생: {_e}")
                             if _ans_imgs:
                                 import urllib.request
                             
