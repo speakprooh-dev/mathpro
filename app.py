@@ -8082,7 +8082,8 @@ unsafe_allow_html=True
 
                                     _fn_ln = getattr(build_master_answer_img_url, "__code__", None)
 
-                                _fn_ln = _fn_ln.co_firstlineno if _fn_ln else -1
+                                _fn_ln = None
+                                _fn_ln = getattr(_fn_ln, "co_firstlineno", -1) if _fn_ln else -1
 
                         else:
 
