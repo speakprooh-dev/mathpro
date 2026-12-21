@@ -7817,6 +7817,7 @@ unsafe_allow_html=True
                                 _ok = (_r.get("is_correct") == 1)
 
                                 _user_ans_txt = str(_r.get("user_ans") or "-")
+                                _cmap = {"1":"①","2":"②","3":"③","4":"④","5":"⑤"}; _ans_ref = str(_r.get("answer") or _r.get("correct_ans") or "").strip(); _user_ans_txt = _cmap.get(_user_ans_txt, _user_ans_txt) if (_ans_ref in _cmap.values() or _user_ans_txt in _cmap) else _user_ans_txt
 
                                 _ans_txt = _to_circle_ans(_pick_ans(_r, _prob))
 
