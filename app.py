@@ -5614,25 +5614,7 @@ if not st.session_state["teacher_authenticated"]:
 
         if unsolved_total_count > 0:
 
-            st.markdown(
-
-                f'''
-
-                <div style="background-color: rgba(239, 68, 68, 0.1); border-left: 4px solid #EF4444; padding: 12px 14px; border-radius: 8px; margin-bottom: 15px;">
-
-                    <div style="font-size: 13.5px; color: #F87171; font-weight: bold;">
-
-                        🔥 미복습 오답: <span style="color: #FFF;">{unsolved_total_count}개</span> (새해설 대기: <span style="color: #FBBF24;">{new_video_count}개</span>)
-
-                    </div>
-
-                </div>
-
-                ''',
-
-                unsafe_allow_html=True
-
-            )
+            st.markdown(f'''<div style="background-color: rgba(239, 68, 68, 0.1); border-left: 4px solid #EF4444; padding: 12px 14px; border-radius: 8px; margin-bottom: 15px;"><div style="font-size: 13.5px; color: #F87171; font-weight: bold;">🔥 미복습 오답: <span style="color: #FFF;">{unsolved_total_count}개</span> (새해설 대기: <span style="color: #FBBF24;">{new_video_count}개</span>)</div></div>''', unsafe_allow_html=True)
 
         st.markdown("##### 📊 나의 학습 성취도 대시보드")
 
