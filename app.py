@@ -8997,6 +8997,7 @@ unsafe_allow_html=True
                                 form_self_check_flags[p_key] = bool(st.session_state.get(f"self_opt_{p_key}", locals().get("use_self_check", False)))
 
                                 form_answers[p_key] = user_ans
+                                _dk = f"draft_ans_{selected_student}_{selected_session_id}"; st.session_state.setdefault(_dk, {})[p_key] = user_ans
 
                                 st.markdown("<hr style='margin: 20px 0; border: 1px dashed rgba(128,128,128,0.3);'>", unsafe_allow_html=True)
 
@@ -9265,6 +9266,17 @@ else:
                     st.markdown(f"👤 **<a href='{personal_link}' target='_blank' style='color:#0284C7; text-decoration:none;'>{s}</a>**", unsafe_allow_html=True)
 
                     st.code(personal_link, language="text")
+                    _cur_drv = get_student_drive_url(s) or ""
+                    _c_in, _c_btn = st.columns([4, 1])
+                    with _c_in:
+                        _new_drv = st.text_input("구글 드라이브 폴더 링크", value=_cur_drv, key=f"drv_url_{s}", placeholder="https://drive.google.com/drive/folders/...")
+                    with _c_btn:
+                        st.write("")
+                        st.write("")
+                        if st.button("저장", key=f"drv_save_{s}", use_container_width=True):
+                            update_student_drive_url(s, _new_drv.strip())
+                            st.success("저장됨")
+                    # [DRIVE_URL_UI_PATCHED]
 
     st.divider()
 
