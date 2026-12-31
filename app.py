@@ -7626,7 +7626,7 @@ unsafe_allow_html=True
 
                                             reolved_map[prob["full_code"]] = re_checked
 
-                                            st.rerun(scope="fragment")
+                                            st.rerun()
 
                                     is_item_saved = (
 
