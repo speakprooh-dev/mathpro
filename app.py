@@ -9031,7 +9031,6 @@ unsafe_allow_html=True
 
                                                 f"{idx + 1}번 정답 입력 (주관식 단답형):",
 
-                                                value="",
 
                                                 key=f"text_{p_key}",
 
