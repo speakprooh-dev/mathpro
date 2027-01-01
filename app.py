@@ -396,6 +396,46 @@ def q(c, query, params=None):
 
     return c
 
+import json as _json
+import time as _time
+
+def load_assignment_draft(student_id, session_id):
+    try:
+        conn, _ = get_db_connection()
+        c = conn.cursor()
+        q(c, "SELECT answers_json, self_check_json FROM assignment_drafts WHERE student_id = ? AND session_id = ?", (str(student_id), str(session_id)))
+        row = c.fetchone()
+        conn.close()
+        if not row:
+            return {}
+        ans = row[0] if isinstance(row[0], dict) else _json.loads(row[0] or "{}" )
+        chk = row[1] if isinstance(row[1], dict) else _json.loads(row[1] or "{}" )
+        return {"answers": ans, "self_check": chk}
+    except Exception:
+        return {}
+
+def save_assignment_draft(student_id, session_id, answers, self_check=None):
+    try:
+        conn, _ = get_db_connection()
+        c = conn.cursor()
+        q(c, "INSERT INTO assignment_drafts (student_id, session_id, answers_json, self_check_json, updated_at) VALUES (?, ?, ?, ?, CURRENT_TIMESTAMP) ON CONFLICT (student_id, session_id) DO UPDATE SET answers_json = EXCLUDED.answers_json, self_check_json = EXCLUDED.self_check_json, updated_at = CURRENT_TIMESTAMP", (str(student_id), str(session_id), _json.dumps(answers or {}, ensure_ascii=False), _json.dumps(self_check or {}, ensure_ascii=False)))
+        conn.commit()
+        conn.close()
+    except Exception:
+        pass
+
+def clear_assignment_draft(student_id, session_id):
+    try:
+        conn, _ = get_db_connection()
+        c = conn.cursor()
+        q(c, "DELETE FROM assignment_drafts WHERE student_id = ? AND session_id = ?", (str(student_id), str(session_id)))
+        conn.commit()
+        conn.close()
+    except Exception:
+        pass
+
+# [ASSIGNMENT_DRAFTS_PATCHED]
+
 @st.cache_data(ttl=300, show_spinner=False)
 
 def get_all_problem_link_set():
@@ -8998,6 +9038,10 @@ unsafe_allow_html=True
 
                                 form_answers[p_key] = user_ans
                                 _dk = f"draft_ans_{selected_student}_{selected_session_id}"; st.session_state.setdefault(_dk, {})[p_key] = user_ans
+                                _ts_k = f"_draft_db_ts_{selected_student}_{selected_session_id}"; _now = _time.time()
+                                if _now - st.session_state.get(_ts_k, 0) >= 8:
+                                    st.session_state[_ts_k] = _now
+                                    save_assignment_draft(selected_student, selected_session_id, st.session_state[_dk])
 
                                 st.markdown("<hr style='margin: 20px 0; border: 1px dashed rgba(128,128,128,0.3);'>", unsafe_allow_html=True)
 
@@ -9203,6 +9247,7 @@ unsafe_allow_html=True
 
                             )
 
+                            clear_assignment_draft(selected_student, selected_session_id)
                             st.session_state[f"just_submitted_{selected_session_id}"] = True
 
                             st.session_state[f"retry_stage_{selected_session_id}"] = "review" if is_answer_only_mode else ("quick_check" if has_self_or_subj else "review")
