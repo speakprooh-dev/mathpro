@@ -8806,6 +8806,20 @@ unsafe_allow_html=True
 
                     else:
 
+                        if selected_student and selected_session_id:
+                            _lk = f"_draft_db_loaded_{selected_student}_{selected_session_id}"
+                            if not st.session_state.get(_lk, False):
+                                st.session_state[_lk] = True
+                                _ld = load_assignment_draft(selected_student, selected_session_id)
+                                _la = _ld.get("answers") if isinstance(_ld, dict) else None
+                                if isinstance(_la, dict) and _la:
+                                    _dk0 = f"draft_ans_{selected_student}_{selected_session_id}"
+                                    st.session_state[_dk0] = dict(_la)
+                                    for _k, _v in _la.items():
+                                        _tk = f"text_{_k}"
+                                        if _tk not in st.session_state and isinstance(_v, str):
+                                            st.session_state[_tk] = _v
+                        # [DRAFT_LOAD_HOOK_PATCHED]
                         with st.form(key=f"test_form_{selected_session_id}"):
 
                             form_answers = {}
@@ -9248,6 +9262,7 @@ unsafe_allow_html=True
                             )
 
                             clear_assignment_draft(selected_student, selected_session_id)
+                            st.session_state.pop(f"_draft_db_loaded_{selected_student}_{selected_session_id}", None)
                             st.session_state[f"just_submitted_{selected_session_id}"] = True
 
                             st.session_state[f"retry_stage_{selected_session_id}"] = "review" if is_answer_only_mode else ("quick_check" if has_self_or_subj else "review")
