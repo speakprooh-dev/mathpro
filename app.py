@@ -9162,6 +9162,7 @@ unsafe_allow_html=True
 
                                 })
 
+                            _submit_db_ok = True
                             try:
 
                                 is_postgres = "psycopg2" in str(type(conn_test))
@@ -9234,45 +9235,50 @@ unsafe_allow_html=True
 
                                 err_txt = f"⚠️ 제출 데이터 저장 중 오류가 발생했습니다: {db_err}"
 
-                                st.error(err_txt)
+                                _submit_db_ok = False
+                                st.session_state[f"submit_err_{selected_session_id}"] = err_txt
 
                                 print(err_txt)
+                            if _submit_db_ok:
 
-                            st.session_state.pop(f"force_retest_{selected_session_id}", None)
+                                st.session_state.pop(f"force_retest_{selected_session_id}", None)
 
-                            st.session_state[f"submitted_{selected_session_id}"] = True
+                                st.session_state[f"submitted_{selected_session_id}"] = True
 
-                            st.session_state[f"all_results_{selected_session_id}"] = all_results
+                                st.session_state[f"all_results_{selected_session_id}"] = all_results
 
-                            st.session_state[f"correct_count_{selected_session_id}"] = correct_count
+                                st.session_state[f"correct_count_{selected_session_id}"] = correct_count
 
-                            has_self_or_subj = any(
+                                has_self_or_subj = any(
 
-                                r.get("user_ans") == "셀프채점시대기"
+                                    r.get("user_ans") == "셀프채점시대기"
 
-                                or not detect_multiple_choice(
+                                    or not detect_multiple_choice(
 
-                                    next((p.get("answer", "") for p in problem_list if p["full_code"] == r["full_code"]), ""),
+                                        next((p.get("answer", "") for p in problem_list if p["full_code"] == r["full_code"]), ""),
 
-                                    next((p.get("filename", "") for p in problem_list if p["full_code"] == r["full_code"]), ""),
+                                        next((p.get("filename", "") for p in problem_list if p["full_code"] == r["full_code"]), ""),
+
+                                    )
+
+                                    for r in all_results
+
+                                    if r.get("is_correct") != 1
 
                                 )
 
-                                for r in all_results
+                                clear_assignment_draft(selected_student, selected_session_id)
+                                st.session_state.pop(f"_draft_db_loaded_{selected_student}_{selected_session_id}", None)
+                                st.session_state[f"just_submitted_{selected_session_id}"] = True
 
-                                if r.get("is_correct") != 1
+                                st.session_state[f"retry_stage_{selected_session_id}"] = "review" if is_answer_only_mode else ("quick_check" if has_self_or_subj else "review")
 
-                            )
+                                st.balloons()
 
-                            clear_assignment_draft(selected_student, selected_session_id)
-                            st.session_state.pop(f"_draft_db_loaded_{selected_student}_{selected_session_id}", None)
-                            st.session_state[f"just_submitted_{selected_session_id}"] = True
-
-                            st.session_state[f"retry_stage_{selected_session_id}"] = "review" if is_answer_only_mode else ("quick_check" if has_self_or_subj else "review")
-
-                            st.balloons()
-
-                            st.rerun()
+                                st.rerun()
+                            else:
+                                _se = st.session_state.pop(f"submit_err_{selected_session_id}", None)
+                                if _se: st.error(_se)
 
 # ====================================================
 
