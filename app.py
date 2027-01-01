@@ -9163,27 +9163,18 @@ unsafe_allow_html=True
                                 })
 
                             _submit_db_ok = True
-                            def _fresh_cursor(conn, cur):
-                                try:
-                                    if cur is None or getattr(cur, "closed", False):
-                                        return conn.cursor()
-                                    cur.execute("SELECT 1")
-                                    return cur
-                                except Exception:
-                                    try:
-                                        if getattr(conn, "closed", False) and "get_db_connection" in globals():
-                                            conn = get_db_connection()
-                                    except Exception:
-                                        pass
-                                    return conn.cursor()
-                            c_test = _fresh_cursor(conn_test, c_test)
                             try:
+                                if getattr(conn_test, "closed", False):
+                                    conn_test, _ = get_db_connection()
+                                    c_test = conn_test.cursor()
+                                elif getattr(c_test, "closed", False):
+                                    c_test = conn_test.cursor()
 
                                 is_postgres = "psycopg2" in str(type(conn_test))
 
                                 if is_postgres:
 
-                                    c_test = _fresh_cursor(conn_test, c_test); c_test.execute(
+                                    c_test.execute(
 
                                         "DELETE FROM student_test_submissions WHERE student_name = %s AND test_title = %s",
 
@@ -9193,7 +9184,7 @@ unsafe_allow_html=True
 
                                 else:
 
-                                    q(_fresh_cursor(conn_test, c_test),
+                                    q(c_test,
 
                                       "DELETE FROM student_test_submissions WHERE student_name = ? AND test_title = ?",
 
@@ -9203,7 +9194,7 @@ unsafe_allow_html=True
 
                                     if is_postgres:
 
-                                        c_test = _fresh_cursor(conn_test, c_test); c_test.execute(
+                                        c_test.execute(
 
                                             "INSERT INTO student_test_submissions (student_name, test_title, problem_id, student_answer, is_checked, solution_img_path, submitted_at) VALUES (%s, %s, %s, %s, %s, %s, %s)",
 
@@ -9213,7 +9204,7 @@ unsafe_allow_html=True
 
                                     else:
 
-                                        q(_fresh_cursor(conn_test, c_test),
+                                        q(c_test,
 
                                           "INSERT INTO student_test_submissions (student_name, test_title, problem_id, student_answer, is_checked, solution_img_path, submitted_at) VALUES (?, ?, ?, ?, ?, ?, ?)",
 
@@ -9221,7 +9212,7 @@ unsafe_allow_html=True
 
                                 was_completed = int(current_active_info[3] or 0)
 
-                                q(_fresh_cursor(conn_test, c_test), "UPDATE online_test_sessions SET is_completed = 1 WHERE id = ?", (selected_session_id,))
+                                q(c_test, "UPDATE online_test_sessions SET is_completed = 1 WHERE id = ?", (selected_session_id,))
 
                                 conn_test.commit()
 
@@ -9244,6 +9235,7 @@ unsafe_allow_html=True
                                 else:
 
                                     st.toast("이미 완료 처리된 테스트라 유형별 누적 통계는 추가 반영되지 않았습니다.")
+
                             except Exception as db_err:
 
                                 err_txt = f"⚠️ 제출 데이터 저장 중 오류가 발생했습니다: {db_err}"
