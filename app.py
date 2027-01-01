@@ -8817,9 +8817,12 @@ unsafe_allow_html=True
                                     st.session_state[_dk0] = dict(_la)
                                     for _k, _v in _la.items():
                                         _k_clean = _k[5:] if _k.startswith("text_") else _k
-                                        for _cand in (f"text_{_k_clean}", _k):
-                                            if isinstance(_v, str) and _v != "":
-                                                st.session_state[_cand] = _v
+                                        if isinstance(_v, str) and _v != "":
+                                            st.session_state[f"text_{_k_clean}"] = _v
+                                            _rv = f"{_v}번" if _v in ("1","2","3","4","5") else (_v if _v in ("1번","2번","3번","4번","5번","잘 모름") else "잘 모름")
+                                            st.session_state[f"radio_{_k_clean}"] = _rv
+                                            if _v == "셀프채점시대기":
+                                                st.session_state[f"self_opt_{_k_clean}"] = True
                         # [DRAFT_LOAD_HOOK_PATCHED]
                         with st.form(key=f"test_form_{selected_session_id}"):
 
@@ -8959,7 +8962,7 @@ unsafe_allow_html=True
 
                                             options=choice_options,
 
-                                            index=5,
+                                            index=choice_options.index(st.session_state[f"radio_{p_key}"]) if st.session_state.get(f"radio_{p_key}") in choice_options else 5,
 
                                             key=f"radio_{p_key}",
 
