@@ -8816,9 +8816,10 @@ unsafe_allow_html=True
                                     _dk0 = f"draft_ans_{selected_student}_{selected_session_id}"
                                     st.session_state[_dk0] = dict(_la)
                                     for _k, _v in _la.items():
-                                        _tk = f"text_{_k}"
-                                        if _tk not in st.session_state and isinstance(_v, str):
-                                            st.session_state[_tk] = _v
+                                        _k_clean = _k[5:] if _k.startswith("text_") else _k
+                                        for _cand in (f"text_{_k_clean}", _k):
+                                            if isinstance(_v, str) and _v != "":
+                                                st.session_state[_cand] = _v
                         # [DRAFT_LOAD_HOOK_PATCHED]
                         with st.form(key=f"test_form_{selected_session_id}"):
 
